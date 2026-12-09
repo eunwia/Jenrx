@@ -1,7 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../models/alarm_payload.dart';
 import '../services/app_settings.dart';
+import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
 import '../widgets/ios_components.dart';
@@ -218,9 +220,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
 
-          // Section 2: Medications
+          // Section 2: Medications & Alarms
           InsetGroupedSection(
-            title: 'Medications',
+            title: 'Medications & Alarms',
+            dividerIndent: 58,
             children: [
               Material(
                 color: Colors.transparent,
@@ -256,6 +259,135 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                               Text(
                                 'Edit schedules, dosages, or archive',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary(isDark),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          CupertinoIcons.chevron_forward,
+                          size: 16,
+                          color: AppColors.textTertiary(isDark),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  splashFactory: NoSplash.splashFactory,
+                  onTap: () {
+                    final now = DateTime.now();
+                    final hhmm =
+                        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+                    NotificationService.openAlarmScreen(
+                      AlarmPayload(
+                        notificationId: 999998,
+                        type: 'medication',
+                        title: 'Amlodipine',
+                        subtitle: '5 mg · 1 Tablet',
+                        scheduledTime: hhmm,
+                        iconKey: 'pill',
+                        colorHex: '007AFF',
+                      ),
+                    );
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        const IosIconBadge(
+                          icon: CupertinoIcons.alarm_fill,
+                          color: AppColors.warning,
+                          size: 30,
+                          iconSize: 16,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Preview Alarm Clock',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textPrimary(isDark),
+                                ),
+                              ),
+                              Text(
+                                'Test full-screen ringtone & swipe-to-stop',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary(isDark),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          CupertinoIcons.chevron_forward,
+                          size: 16,
+                          color: AppColors.textTertiary(isDark),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  splashFactory: NoSplash.splashFactory,
+                  onTap: () async {
+                    await NotificationService.scheduleTestAlarm(delaySeconds: 5);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: const Text(
+                            'Alarm scheduled in 5 seconds — lock your phone to test!'),
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
+                    );
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        const IosIconBadge(
+                          icon: CupertinoIcons.bell_fill,
+                          color: AppColors.healthPink,
+                          size: 30,
+                          iconSize: 16,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Test Lock-Screen Alarm (5s)',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textPrimary(isDark),
+                                ),
+                              ),
+                              Text(
+                                'Fires in 5 seconds to test wake & full-screen alert',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary(isDark),

@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../db/database_helper.dart';
+import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import 'home_screen.dart';
 
@@ -58,6 +59,9 @@ class _SplashScreenState extends State<SplashScreen>
             FadeTransition(opacity: animation, child: child),
       ),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      NotificationService.openPendingAlarmIfAny();
+    });
   }
 
   @override

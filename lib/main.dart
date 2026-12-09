@@ -35,6 +35,7 @@ class MedTrackerApp extends StatelessWidget {
         );
 
         return MaterialApp(
+          navigatorKey: NotificationService.navigatorKey,
           title: 'JCares Med Tracker',
           debugShowCheckedModeBanner: false,
           themeMode: settings.themeMode,
