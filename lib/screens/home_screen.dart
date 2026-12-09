@@ -71,6 +71,11 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       bottomNavigationBar: IosFrostedTabBar(
         currentIndex: _currentIndex,
+        centerActionTooltip: 'Add Medication',
+        onCenterAction: () {
+          HapticFeedback.lightImpact();
+          _openAddMedication();
+        },
         onTap: (index) {
           if (index != _currentIndex) {
             HapticFeedback.selectionClick();

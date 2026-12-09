@@ -307,18 +307,96 @@ class IosFrostedTabBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
   final List<IosTabItem> items;
+  final VoidCallback? onCenterAction;
+  final String? centerActionTooltip;
 
   const IosFrostedTabBar({
     super.key,
     required this.currentIndex,
     required this.onTap,
     required this.items,
+    this.onCenterAction,
+    this.centerActionTooltip,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = MediaQuery.of(context).padding.bottom;
+    final mid = items.length ~/ 2;
+
+    Widget buildTab(int index) {
+      final item = items[index];
+      final selected = index == currentIndex;
+      final activeColor =
+          item.activeColor ?? (isDark ? AppColors.primaryDark : AppColors.primary);
+      final inactiveColor =
+          isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary;
+
+      return Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onTap(index),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                selected ? item.activeIcon : item.icon,
+                size: 24,
+                color: selected ? activeColor : inactiveColor,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  letterSpacing: -0.1,
+                  color: selected ? activeColor : inactiveColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final primary = isDark ? AppColors.primaryDark : AppColors.primary;
+    Widget? centerButton;
+    if (onCenterAction != null) {
+      final btn = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onCenterAction,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: primary,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: primary.withValues(alpha: isDark ? 0.35 : 0.28),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: const Icon(
+              CupertinoIcons.add,
+              size: 24,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      );
+      centerButton = centerActionTooltip != null
+          ? Tooltip(message: centerActionTooltip!, child: btn)
+          : btn;
+    }
 
     return ClipRect(
       child: BackdropFilter(
@@ -336,45 +414,13 @@ class IosFrostedTabBar extends StatelessWidget {
             ),
           ),
           child: SizedBox(
-            height: 54,
+            height: 58,
             child: Row(
-              children: List.generate(items.length, (index) {
-                final item = items[index];
-                final selected = index == currentIndex;
-                final activeColor = item.activeColor ??
-                    (isDark ? AppColors.primaryDark : AppColors.primary);
-                final inactiveColor =
-                    isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary;
-
-                return Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onTap(index),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          selected ? item.activeIcon : item.icon,
-                          size: 24,
-                          color: selected ? activeColor : inactiveColor,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          item.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                            letterSpacing: -0.1,
-                            color: selected ? activeColor : inactiveColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
+              children: [
+                for (int i = 0; i < mid; i++) buildTab(i),
+                if (centerButton != null) centerButton,
+                for (int i = mid; i < items.length; i++) buildTab(i),
+              ],
             ),
           ),
         ),
