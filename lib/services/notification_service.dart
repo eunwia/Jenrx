@@ -210,6 +210,8 @@ class NotificationService {
       priority: Priority.max,
       category: AndroidNotificationCategory.alarm,
       audioAttributesUsage: AudioAttributesUsage.alarm,
+      playSound: true,
+      sound: const RawResourceAndroidNotificationSound('alarm_sound'),
       fullScreenIntent: true,
       ongoing: true,
       autoCancel: false,
@@ -307,7 +309,7 @@ class NotificationService {
           scheduledDate: scheduled,
           details: NotificationDetails(
             android: _alarmNotificationDetails(
-              channelId: 'med_alarms_v2',
+              channelId: 'med_alarms_v3',
               channelName: 'Medication Alarms',
             ),
           ),
@@ -370,7 +372,7 @@ class NotificationService {
         scheduledDate: reminderTime,
         details: NotificationDetails(
           android: _alarmNotificationDetails(
-            channelId: 'appointment_alarms_v2',
+            channelId: 'appointment_alarms_v3',
             channelName: 'Hospital Appointment Alarms',
           ),
         ),
@@ -416,7 +418,7 @@ class NotificationService {
       scheduledDate: snoozeTime,
       details: NotificationDetails(
         android: _alarmNotificationDetails(
-          channelId: 'med_alarms_v2',
+          channelId: 'med_alarms_v3',
           channelName: 'Medication Alarms',
         ),
       ),
@@ -449,7 +451,7 @@ class NotificationService {
       scheduledDate: fireAt,
       details: NotificationDetails(
         android: _alarmNotificationDetails(
-          channelId: 'med_alarms_v2',
+          channelId: 'med_alarms_v3',
           channelName: 'Medication Alarms',
         ),
       ),
