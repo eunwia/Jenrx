@@ -52,13 +52,13 @@ class NotificationService {
       }
     } catch (_) {}
 
-    // Request Android notification, exact alarm & full-screen intent permissions.
+    // Request Android notification permission (Android 13+).
+    // Avoid launching system Settings intents (exact alarm / full-screen)
+    // back-to-back on startup, which can trigger Android's tapjacking block.
     try {
       final android = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       await android?.requestNotificationsPermission();
-      await android?.requestExactAlarmsPermission();
-      await android?.requestFullScreenIntentPermission();
     } catch (_) {}
 
     await _rescheduleAll();
