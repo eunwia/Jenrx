@@ -85,43 +85,37 @@ class _SplashScreenState extends State<SplashScreen>
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Apple Health-style App Icon Squircle
+                  // App Logo Squircle
                   Container(
-                    width: 96,
-                    height: 96,
+                    width: 108,
+                    height: 108,
                     decoration: BoxDecoration(
-                      color: isDark ? AppColors.darkCard : Colors.white,
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(26),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.08),
+                          color: Colors.black
+                              .withValues(alpha: isDark ? 0.45 : 0.14),
                           blurRadius: 24,
                           offset: const Offset(0, 8),
                         ),
                       ],
                     ),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        const Positioned(
-                          top: 16,
-                          right: 16,
-                          child: Icon(
-                            CupertinoIcons.heart_fill,
-                            size: 28,
-                            color: AppColors.healthPink,
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 18,
-                          left: 18,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(26),
+                      child: Image.asset(
+                        'assets/images/logo.png',
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          color: isDark ? AppColors.darkCard : Colors.white,
                           child: Icon(
                             CupertinoIcons.capsule_fill,
-                            size: 36,
-                            color: isDark ? AppColors.primaryDark : AppColors.primary,
+                            size: 44,
+                            color: isDark
+                                ? AppColors.primaryDark
+                                : AppColors.primary,
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 24),
