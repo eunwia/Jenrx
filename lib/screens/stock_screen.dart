@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'medicine_kit_screen.dart';
@@ -12,21 +13,25 @@ class StockScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Kit & Stocks'),
+        actions: [
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            onPressed: () => kitKey.currentState?.addStock(),
+            child: const Icon(
+              CupertinoIcons.add,
+              color: AppColors.teal,
+              size: 24,
+            ),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(0, 14, 0, 84), // bottom padding for FAB
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(0, 12, 0, 44),
         child: MedicineKitScreen(
           key: kitKey,
           isStandalone: true,
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Log New Purchase',
-        backgroundColor: AppColors.primary,
-        elevation: 3,
-        shape: const CircleBorder(),
-        onPressed: () => kitKey.currentState?.addStock(),
-        child: const Icon(Icons.add_rounded, size: 28, color: Colors.white),
       ),
     );
   }

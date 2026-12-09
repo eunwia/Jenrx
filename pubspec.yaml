@@ -33,34 +33,24 @@ dependencies:
   cupertino_icons: ^1.0.8
   sqflite: ^2.3.3
   path: ^1.9.0
-  flutter_local_notifications: ^17.2.3
-  timezone: ^0.9.4
-  table_calendar: ^3.1.2
-  intl: ^0.19.0
-  shared_preferences: ^2.3.2
-  image_picker: ^1.1.2
-  path_provider: ^2.1.4
+  flutter_local_notifications: ^23.0.4
+  timezone: ^0.11.2
+  shared_preferences: ^2.5.6
+  intl: ^0.20.3
+  table_calendar: ^3.3.0
+  image_picker: ^1.2.4
+  path_provider: ^2.1.6
+  flutter_timezone: ^5.1.1
 
-flutter_launcher_icons:
-  android: true
-  image_path: "assets/images/icon.png"
-  
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_launcher_icons: ^0.14.1
-
-  # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
   # activated in the `analysis_options.yaml` file located at the root of your
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
 
-# For information on the generic Dart part of this file, see the
-# following page: https://dart.dev/tools/pub/pubspec
-
-# The following section is specific to Flutter packages.
 flutter:
 
   # The following line ensures that the Material Icons font is
@@ -68,13 +58,8 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - assets/images/jen_home.png
-    - assets/images/jen_logo_name.png
-    - assets/images/no_meds_illus.png
-    - assets/images/splash_screen_illus.png
-    - assets/images/jen_calendar.png
-    - assets/images/jen_bp.png
-    - assets/images/empty_state.png
+    # Whole folder: any image dropped in here is bundled automatically.
+    - assets/images/
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

@@ -1,13 +1,14 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../db/database_helper.dart';
 import '../models/medication.dart';
 import '../theme/app_theme.dart';
 import '../utils/med_icons.dart';
 import '../widgets/app_card.dart';
+import '../widgets/ios_components.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/custom_bottom_sheet.dart';
 import '../widgets/empty_state.dart';
-import '../widgets/interactive_medicine_kit.dart';
 
 class MedicineKitScreen extends StatefulWidget {
   final bool isStandalone;
@@ -21,26 +22,11 @@ class MedicineKitScreenState extends State<MedicineKitScreen> {
   List<Map<String, dynamic>> _stock = [];
   List<Medication> _meds = [];
   bool _loading = true;
-  bool _revealed = false;
 
   @override
   void initState() {
     super.initState();
     load();
-    // Fallback: ensure inventory cards reveal even if animations are fast or disabled
-    Future.delayed(const Duration(milliseconds: 900), () {
-      if (mounted && !_revealed) {
-        setState(() => _revealed = true);
-      }
-    });
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.of(context).disableAnimations && !_revealed) {
-      _revealed = true;
-    }
   }
 
   Future<void> load() async {
@@ -92,10 +78,11 @@ class MedicineKitScreenState extends State<MedicineKitScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: Colors.transparent,
       builder: (bottomSheetContext) => StatefulBuilder(
         builder: (modalContext, setSheetState) => CustomBottomSheet(
           title: 'Log New Purchase',
-          subtitle: 'Add medicines or health supplies to your inventory',
+          subtitle: 'Add medicines or supplies to your kit',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -103,14 +90,14 @@ class MedicineKitScreenState extends State<MedicineKitScreen> {
                 isExpanded: true,
                 initialValue: linked,
                 decoration: const InputDecoration(
-                  labelText: 'Link to a Scheduled Medication',
-                  hintText: 'Select medication to track run-out dates',
-                  prefixIcon: Icon(Icons.link_rounded),
+                  labelText: 'Link Scheduled Medication',
+                  prefixIcon: Icon(CupertinoIcons.link, size: 19),
                 ),
                 items: [
                   const DropdownMenuItem(
                     value: null,
-                    child: Text('None / General item', overflow: TextOverflow.ellipsis),
+                    child: Text('None / General item',
+                        overflow: TextOverflow.ellipsis),
                   ),
                   ..._meds.map((m) => DropdownMenuItem(
                         value: m,
@@ -129,7 +116,7 @@ class MedicineKitScreenState extends State<MedicineKitScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Medicine Name *',
                   hintText: 'e.g. Paracetamol, Metformin',
-                  prefixIcon: Icon(Icons.medication_outlined),
+                  prefixIcon: Icon(CupertinoIcons.capsule, size: 19),
                 ),
               ),
               const SizedBox(height: 12),
@@ -143,7 +130,7 @@ class MedicineKitScreenState extends State<MedicineKitScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Quantity *',
                         hintText: '30',
-                        prefixIcon: Icon(Icons.tag_rounded),
+                        prefixIcon: Icon(CupertinoIcons.number, size: 18),
                       ),
                     ),
                   ),
@@ -154,54 +141,42 @@ class MedicineKitScreenState extends State<MedicineKitScreen> {
                       style: const TextStyle(fontSize: 15),
                       decoration: const InputDecoration(
                         labelText: 'Unit',
-                        hintText: 'tablets, ml, caps',
-                        prefixIcon: Icon(Icons.category_outlined),
+                        hintText: 'tablets, ml',
+                        prefixIcon: Icon(CupertinoIcons.tag, size: 18),
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                      onPressed: () => Navigator.pop(bottomSheetContext),
-                      child: const Text('Cancel'),
-                    ),
+              const SizedBox(height: 22),
+              CupertinoButton(
+                color: AppColors.teal,
+                borderRadius: BorderRadius.circular(14),
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                onPressed: () async {
+                  final qty = int.tryParse(qtyCtrl.text);
+                  if (nameCtrl.text.trim().isEmpty || qty == null) return;
+                  final db = DatabaseHelper.instance;
+                  await db.insertStock(
+                    nameCtrl.text.trim(),
+                    qty,
+                    unitCtrl.text.trim(),
+                    db.formatDate(DateTime.now()),
+                    linked?.id,
+                  );
+                  if (bottomSheetContext.mounted) {
+                    Navigator.pop(bottomSheetContext);
+                  }
+                  if (mounted) load();
+                },
+                child: const Text(
+                  'Save to Kit',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                      onPressed: () async {
-                        final qty = int.tryParse(qtyCtrl.text);
-                        if (nameCtrl.text.trim().isEmpty || qty == null) return;
-                        final db = DatabaseHelper.instance;
-                        await db.insertStock(
-                          nameCtrl.text.trim(),
-                          qty,
-                          unitCtrl.text.trim(),
-                          db.formatDate(DateTime.now()),
-                          linked?.id,
-                        );
-                        if (bottomSheetContext.mounted) {
-                          Navigator.pop(bottomSheetContext);
-                        }
-                        if (mounted) load();
-                      },
-                      child: const Text('Save to Kit', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
@@ -215,7 +190,10 @@ class MedicineKitScreenState extends State<MedicineKitScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 48),
+        child: Center(child: CupertinoActivityIndicator(radius: 13)),
+      );
     }
 
     final lowStockItems = _stock.where((item) {
@@ -228,170 +206,183 @@ class MedicineKitScreenState extends State<MedicineKitScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 3D Interactive Medicine Kit with Hinge Opening & Mascot Reveal
-          InteractiveMedicineKit(
-            totalItems: _stock.length,
-            lowStockCount: lowStockItems,
-            onAddStock: addStock,
-            onAnimationComplete: () {
-              if (mounted && !_revealed) {
-                setState(() => _revealed = true);
-              }
-            },
-          ),
-
-          const SizedBox(height: 16),
-
-          // Smoothly Animated Stock List / Empty State
-          AnimatedOpacity(
-            opacity: _revealed ? 1.0 : 0.0,
-            duration: const Duration(milliseconds: 380),
-            curve: Curves.easeOutCubic,
-            child: AnimatedSlide(
-              offset: _revealed ? Offset.zero : const Offset(0, 0.05),
-              duration: const Duration(milliseconds: 380),
-              curve: Curves.easeOutCubic,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_stock.isEmpty) ...[
-                    EmptyStateView(
-                      icon: Icons.inventory_2_outlined,
-                      title: 'Medicine Kit is Empty',
-                      description: 'Log your purchased medications and bottles to automatically track when supplies run low.',
-                      actionLabel: 'Log First Purchase',
-                      onAction: addStock,
-                    ),
-                  ] else ...[
-                    ..._stock.map((item) {
-                      final runOut = _runOutDate(item);
-                      final fraction = _fractionLeft(item);
-                      final isLow = runOut != null && runOut.difference(DateTime.now()).inDays <= 5;
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: AppCard(
-                          padding: const EdgeInsets.all(16),
-                          border: isLow
-                              ? Border.all(color: AppColors.warning, width: 1.2)
-                              : null,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: (isLow ? AppColors.warning : AppColors.primary)
-                                      .withValues(alpha: isDark ? 0.25 : 0.12),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(
-                                  Icons.medication_rounded,
-                                  color: isLow ? AppColors.warning : AppColors.primary,
-                                  size: 22,
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            item['name'],
-                                            style: TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w700,
-                                              color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                                            ),
-                                          ),
-                                        ),
-                                        if (isLow)
-                                          const StatusBadge(
-                                            label: 'Low Stock',
-                                            variant: BadgeVariant.warning,
-                                            fontSize: 10,
-                                            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                          ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '${item['quantity']} ${item['unit']} • Bought ${formatDateReadable(item['date_bought'])}',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                                      ),
-                                    ),
-                                    if (fraction != null && runOut != null) ...[
-                                      const SizedBox(height: 10),
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(4),
-                                        child: LinearProgressIndicator(
-                                          value: fraction,
-                                          minHeight: 6,
-                                          backgroundColor: isDark ? AppColors.darkSurfaceSubtle : const Color(0xFFE5E9F0),
-                                          valueColor: AlwaysStoppedAnimation<Color>(
-                                            isLow ? AppColors.warning : AppColors.primary,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 5),
-                                      Text(
-                                        'Est. runs out: ${formatDateReadable(DatabaseHelper.instance.formatDate(runOut))}',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: isLow ? FontWeight.w700 : FontWeight.w500,
-                                          color: isLow
-                                              ? AppColors.warning
-                                              : (isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                icon: Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 20,
-                                  color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary,
-                                ),
-                                onPressed: () async {
-                                  final confirm = await showDialog<bool>(
-                                    context: context,
-                                    builder: (ctx) => AlertDialog(
-                                      title: const Text('Remove from Kit?'),
-                                      content: Text('Remove ${item['name']} from stock?'),
-                                      actions: [
-                                        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-                                        ElevatedButton(
-                                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
-                                          onPressed: () => Navigator.pop(ctx, true),
-                                          child: const Text('Remove'),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                  if (confirm == true) {
-                                    await DatabaseHelper.instance.deleteStock(item['id'] as int);
-                                    load();
-                                  }
-                                },
-                              ),
-                            ],
-                          ),
+          // Apple Health Inventory Summary Card
+          AppCard(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                IosIconBadge(
+                  icon: CupertinoIcons.cube_box_fill,
+                  color: lowStockItems > 0 ? AppColors.warning : AppColors.teal,
+                  size: 48,
+                  iconSize: 24,
+                  filled: false,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${_stock.length} ${_stock.length == 1 ? 'item' : 'items'} in kit',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4,
+                          color: AppColors.textPrimary(isDark),
                         ),
-                      );
-                    }),
-                  ],
-                ],
-              ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        lowStockItems > 0
+                            ? '$lowStockItems running low within 5 days'
+                            : 'All tracked supplies are well stocked',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          color: lowStockItems > 0
+                              ? AppColors.warning
+                              : AppColors.textSecondary(isDark),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
+          const SizedBox(height: 16),
+          if (_stock.isEmpty)
+            AppCard(
+              child: EmptyStateView(
+                icon: CupertinoIcons.cube_box,
+                accentColor: AppColors.teal,
+                title: 'Medicine Kit is Empty',
+                description:
+                    'Log your purchased bottles and strips to automatically estimate run-out dates.',
+                actionLabel: 'Log First Purchase',
+                onAction: addStock,
+              ),
+            )
+          else
+            InsetGroupedSection(
+              title: 'Tracked Supplies',
+              margin: EdgeInsets.zero,
+              dividerIndent: 66,
+              children: _stock.map((item) {
+                final runOut = _runOutDate(item);
+                final fraction = _fractionLeft(item);
+                final isLow = runOut != null &&
+                    runOut.difference(DateTime.now()).inDays <= 5;
+                final accent = isLow ? AppColors.warning : AppColors.teal;
+
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 13, 8, 13),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      IosIconBadge(
+                        icon: CupertinoIcons.capsule_fill,
+                        color: accent,
+                        size: 38,
+                        iconSize: 19,
+                        filled: false,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    item['name'],
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: -0.3,
+                                      color: AppColors.textPrimary(isDark),
+                                    ),
+                                  ),
+                                ),
+                                if (isLow)
+                                  const StatusBadge(
+                                    label: 'Low',
+                                    variant: BadgeVariant.warning,
+                                    fontSize: 10.5,
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${item['quantity']} ${item['unit']} · Bought ${formatDateReadable(item['date_bought'])}',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary(isDark),
+                              ),
+                            ),
+                            if (fraction != null && runOut != null) ...[
+                              const SizedBox(height: 8),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: LinearProgressIndicator(
+                                  value: fraction,
+                                  minHeight: 5,
+                                  backgroundColor: isDark
+                                      ? AppColors.darkSurfaceSubtle
+                                      : AppColors.lightBackground,
+                                  valueColor:
+                                      AlwaysStoppedAnimation<Color>(accent),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Est. runs out ${formatDateReadable(DatabaseHelper.instance.formatDate(runOut))}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight:
+                                      isLow ? FontWeight.w600 : FontWeight.w400,
+                                  color: isLow
+                                      ? AppColors.warning
+                                      : AppColors.textTertiary(isDark),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      CupertinoButton(
+                        padding: const EdgeInsets.all(6),
+                        minimumSize: const Size(32, 32),
+                        onPressed: () async {
+                          final confirm = await showIosConfirmDialog(
+                            context: context,
+                            title: 'Remove from Kit?',
+                            message:
+                                'Remove ${item['name']} from your medicine stock?',
+                            confirmLabel: 'Remove',
+                          );
+                          if (confirm) {
+                            await DatabaseHelper.instance
+                                .deleteStock(item['id'] as int);
+                            load();
+                          }
+                        },
+                        child: Icon(
+                          CupertinoIcons.trash,
+                          size: 18,
+                          color: AppColors.textTertiary(isDark),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
         ],
       ),
     );

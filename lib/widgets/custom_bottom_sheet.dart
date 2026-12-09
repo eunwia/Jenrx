@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
@@ -15,35 +16,28 @@ class CustomBottomSheet extends StatelessWidget {
     this.subtitle,
     required this.child,
     this.trailing,
-    this.contentPadding = const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+    this.contentPadding = const EdgeInsets.fromLTRB(20, 16, 20, 16),
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final handleColor = isDark ? Colors.white24 : Colors.black12;
+    final handleColor = isDark ? Colors.white24 : Colors.black26;
     final mediaQuery = MediaQuery.of(context);
     final isKeyboardOpen = mediaQuery.viewInsets.bottom > 0;
     final bottomPadding = isKeyboardOpen
         ? mediaQuery.viewInsets.bottom + 8
-        : math.max(mediaQuery.padding.bottom, 12.0);
+        : math.max(mediaQuery.padding.bottom, 16.0);
     final surfaceColor = isDark ? AppColors.darkCard : Colors.white;
 
     return Container(
       decoration: BoxDecoration(
         color: surfaceColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.1),
-            blurRadius: 18,
-            offset: const Offset(0, -4),
-          ),
-        ],
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: mediaQuery.size.height * (isKeyboardOpen ? 0.90 : 0.85),
+          maxHeight: mediaQuery.size.height * (isKeyboardOpen ? 0.92 : 0.88),
         ),
         child: SafeArea(
           top: false,
@@ -54,11 +48,11 @@ class CustomBottomSheet extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Center(
                   child: Container(
                     width: 36,
-                    height: 4.5,
+                    height: 5,
                     decoration: BoxDecoration(
                       color: handleColor,
                       borderRadius: BorderRadius.circular(3),
@@ -77,10 +71,10 @@ class CustomBottomSheet extends StatelessWidget {
                             Text(
                               title,
                               style: TextStyle(
-                                fontSize: 19,
+                                fontSize: 20,
                                 fontWeight: FontWeight.w700,
-                                letterSpacing: -0.3,
-                                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                                letterSpacing: -0.5,
+                                color: AppColors.textPrimary(isDark),
                               ),
                             ),
                             if (subtitle != null) ...[
@@ -89,7 +83,7 @@ class CustomBottomSheet extends StatelessWidget {
                                 subtitle!,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                  color: AppColors.textSecondary(isDark),
                                 ),
                               ),
                             ],
@@ -99,25 +93,38 @@ class CustomBottomSheet extends StatelessWidget {
                       if (trailing != null)
                         trailing!
                       else
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 22),
-                          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                        CupertinoButton(
                           padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                          minimumSize: const Size(32, 32),
                           onPressed: () => Navigator.pop(context),
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? AppColors.darkSurfaceSubtle
+                                  : AppColors.lightBackground,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              CupertinoIcons.xmark,
+                              size: 15,
+                              color: AppColors.textSecondary(isDark),
+                            ),
+                          ),
                         ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Divider(
-                  height: 1,
-                  thickness: 0.8,
-                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                  height: 0.5,
+                  thickness: 0.5,
+                  color: AppColors.separator(isDark).withValues(alpha: 0.5),
                 ),
                 Flexible(
                   child: SingleChildScrollView(
-                    physics: const ClampingScrollPhysics(),
+                    physics: const BouncingScrollPhysics(),
                     padding: contentPadding,
                     child: child,
                   ),

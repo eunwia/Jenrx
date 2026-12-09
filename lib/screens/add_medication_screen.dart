@@ -1,4 +1,6 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../db/database_helper.dart';
 import '../models/medication.dart';
 import '../services/notification_service.dart';
@@ -6,6 +8,8 @@ import '../theme/app_theme.dart';
 import '../utils/album_colors.dart';
 import '../utils/med_icons.dart';
 import '../widgets/app_card.dart';
+import '../widgets/ios_components.dart';
+import '../widgets/status_badge.dart';
 
 class AddMedicationScreen extends StatefulWidget {
   final Medication? existing;
@@ -27,7 +31,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
   String _selectedIcon = 'pill';
   String _selectedColor = albumColorHex[0];
 
-  final List<String> _dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  final List<String> _dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   @override
   void initState() {
@@ -45,25 +49,62 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
         _selectedDays.addAll(med.frequency.split(',').map(int.parse));
       }
     } else {
-      _selectedTimes.add('08:00'); // Sensible default morning time
+      _selectedTimes.add('08:00');
     }
   }
 
   Future<void> _pickTime() async {
-    final TimeOfDay? picked = await showTimePicker(
+    final now = DateTime.now();
+    DateTime temp = DateTime(now.year, now.month, now.day, 8, 0);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    await showCupertinoModalPopup(
       context: context,
-      initialTime: const TimeOfDay(hour: 8, minute: 0),
+      builder: (popupCtx) => Container(
+        height: 290,
+        color: isDark ? AppColors.darkCard : Colors.white,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  CupertinoButton(
+                    child: const Text('Cancel'),
+                    onPressed: () => Navigator.pop(popupCtx),
+                  ),
+                  CupertinoButton(
+                    child: const Text(
+                      'Add Time',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: () {
+                      final formatted =
+                          '${temp.hour.toString().padLeft(2, '0')}:${temp.minute.toString().padLeft(2, '0')}';
+                      if (!_selectedTimes.contains(formatted)) {
+                        setState(() {
+                          _selectedTimes.add(formatted);
+                          _selectedTimes.sort();
+                        });
+                      }
+                      Navigator.pop(popupCtx);
+                    },
+                  ),
+                ],
+              ),
+              Expanded(
+                child: CupertinoDatePicker(
+                  mode: CupertinoDatePickerMode.time,
+                  initialDateTime: temp,
+                  onDateTimeChanged: (d) => temp = d,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
-    if (picked != null) {
-      final formatted =
-          '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
-      if (!_selectedTimes.contains(formatted)) {
-        setState(() {
-          _selectedTimes.add(formatted);
-          _selectedTimes.sort();
-        });
-      }
-    }
   }
 
   Future<void> _save() async {
@@ -71,7 +112,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
     if (_selectedTimes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Please add at least one scheduled time.'),
+          content: const Text('Please add at least one reminder time.'),
           backgroundColor: AppColors.danger,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -82,7 +123,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
     if (!_everyDay && _selectedDays.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Pick at least one day, or choose Every Day.'),
+          content: const Text('Pick at least one day, or turn on Every Day.'),
           backgroundColor: AppColors.danger,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -91,9 +132,8 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
       return;
     }
 
-    final frequency = _everyDay
-        ? 'daily'
-        : (_selectedDays.toList()..sort()).join(',');
+    final frequency =
+        _everyDay ? 'daily' : (_selectedDays.toList()..sort()).join(',');
     final isEditing = widget.existing != null;
 
     final med = Medication(
@@ -132,29 +172,15 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
   }
 
   Future<void> _delete() async {
-    final confirm = await showDialog<bool>(
+    final confirm = await showIosConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove Medication?'),
-        content: const Text('This medication will be archived. Past dose history and compliance records will be safely preserved.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
+      title: 'Archive Medication?',
+      message:
+          'This medication will be archived. Past dose history and compliance logs will be preserved.',
+      confirmLabel: 'Archive',
     );
 
-    if (confirm == true && mounted) {
+    if (confirm && mounted) {
       await NotificationService.cancelForMedication(widget.existing!);
       await DatabaseHelper.instance.archiveMedication(widget.existing!.id!);
       if (!mounted) return;
@@ -178,13 +204,18 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isEditing ? 'Edit Medication' : 'Add Medication'),
+        title: Text(isEditing ? 'Edit Medication' : 'New Medication'),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             onPressed: _save,
-            child: const Text(
+            child: Text(
               'Save',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: isDark ? AppColors.primaryDark : AppColors.primary,
+              ),
             ),
           ),
         ],
@@ -192,347 +223,385 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 44),
           children: [
-            // Interactive Live Preview Card
+            // Live Preview Card
             _buildLivePreview(chosenColor, isDark),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
-            // Section 1: Medication Details
-            _buildSectionHeader('MEDICATION DETAILS', isDark),
-            AppCard(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  TextFormField(
-                    controller: _nameController,
-                    onChanged: (_) => setState(() {}),
-                    textCapitalization: TextCapitalization.words,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: 'Medicine Name *',
-                      hintText: 'e.g. Amlodipine, Vitamin C',
-                      prefixIcon: Icon(iconForKey(_selectedIcon), color: chosenColor),
-                    ),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Please enter medicine name' : null,
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _dosageController,
-                    onChanged: (_) => setState(() {}),
-                    textCapitalization: TextCapitalization.sentences,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Dosage / Strength',
-                      hintText: 'e.g. 500 mg, 1 Tablet, 5 ml',
-                      prefixIcon: Icon(Icons.scale_rounded),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _purposeController,
-                    onChanged: (_) => setState(() {}),
-                    textCapitalization: TextCapitalization.words,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Purpose / Tag (optional)',
-                      hintText: 'e.g. Blood Pressure, For Mom, Night',
-                      prefixIcon: Icon(Icons.label_outline_rounded),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Section 2: Icon & Appearance
-            _buildSectionHeader('ICON & COLOR', isDark),
-            AppCard(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Select Icon',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 10,
-                    children: medIconOptions.entries.map((entry) {
-                      final selected = _selectedIcon == entry.key;
-                      return GestureDetector(
-                        onTap: () => setState(() => _selectedIcon = entry.key),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? chosenColor
-                                : (isDark ? AppColors.darkSurfaceSubtle : chosenColor.withValues(alpha: 0.1)),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: selected ? chosenColor : Colors.transparent,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Icon(
-                            entry.value,
-                            color: selected ? Colors.white : chosenColor,
-                            size: 24,
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'Select Accent Color',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: albumColorHex.map((hex) {
-                      final selected = hex == _selectedColor;
-                      final swatchColor = colorFromHex(hex);
-                      return GestureDetector(
-                        onTap: () => setState(() => _selectedColor = hex),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: swatchColor,
-                            shape: BoxShape.circle,
-                            border: selected
-                                ? Border.all(
-                                    color: isDark ? Colors.white : AppColors.lightTextPrimary,
-                                    width: 3,
-                                  )
-                                : null,
-                            boxShadow: [
-                              BoxShadow(
-                                color: swatchColor.withValues(alpha: 0.25),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: selected
-                              ? const Icon(Icons.check_rounded, color: Colors.white, size: 20)
-                              : null,
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Section 3: Schedule & Times
-            _buildSectionHeader('SCHEDULE & REMINDER TIMES', isDark),
-            AppCard(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // Details Section
+            InsetGroupedSection(
+              title: 'Medication Details',
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
                     children: [
-                      Text(
-                        'Scheduled Times',
+                      TextFormField(
+                        controller: _nameController,
+                        onChanged: (_) => setState(() {}),
+                        textCapitalization: TextCapitalization.words,
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                          color: AppColors.textPrimary(isDark),
+                        ),
+                        decoration: InputDecoration(
+                          labelText: 'Medicine Name *',
+                          hintText: 'e.g. Amlodipine, Vitamin C',
+                          prefixIcon:
+                              Icon(iconForKey(_selectedIcon), color: chosenColor),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Please enter medicine name'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _dosageController,
+                        onChanged: (_) => setState(() {}),
+                        textCapitalization: TextCapitalization.sentences,
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: AppColors.textPrimary(isDark),
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Dosage / Strength',
+                          hintText: 'e.g. 500 mg, 1 Tablet, 5 ml',
+                          prefixIcon: Icon(CupertinoIcons.gauge, size: 19),
                         ),
                       ),
-                      TextButton.icon(
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _purposeController,
+                        onChanged: (_) => setState(() {}),
+                        textCapitalization: TextCapitalization.words,
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: AppColors.textPrimary(isDark),
                         ),
-                        onPressed: _pickTime,
-                        icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Add Time'),
+                        decoration: const InputDecoration(
+                          labelText: 'Purpose / Tag (optional)',
+                          hintText: 'e.g. Blood Pressure, Morning',
+                          prefixIcon: Icon(CupertinoIcons.tag, size: 19),
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                ),
+              ],
+            ),
+
+            // Appearance Section
+            InsetGroupedSection(
+              title: 'Icon & Color',
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ..._selectedTimes.map((t) => Chip(
-                            backgroundColor: isDark
-                                ? AppColors.darkSurfaceSubtle
-                                : AppColors.primaryLight,
-                            side: BorderSide(
-                              color: AppColors.primary.withValues(alpha: 0.2),
-                              width: 1,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            label: Text(
-                              formatTime12(t),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: medIconOptions.entries.map((entry) {
+                          final selected = _selectedIcon == entry.key;
+                          return GestureDetector(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _selectedIcon = entry.key);
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? chosenColor
+                                    : chosenColor.withValues(
+                                        alpha: isDark ? 0.18 : 0.11,
+                                      ),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                entry.value,
+                                color: selected ? Colors.white : chosenColor,
+                                size: 22,
                               ),
                             ),
-                            deleteIconColor: AppColors.primary,
-                            onDeleted: () => setState(() => _selectedTimes.remove(t)),
-                          )),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: albumColorHex.map((hex) {
+                          final selected = hex == _selectedColor;
+                          final swatchColor = colorFromHex(hex);
+                          return GestureDetector(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _selectedColor = hex);
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: swatchColor,
+                                shape: BoxShape.circle,
+                                border: selected
+                                    ? Border.all(
+                                        color: isDark
+                                            ? Colors.white
+                                            : Colors.black,
+                                        width: 2.5,
+                                      )
+                                    : null,
+                              ),
+                              child: selected
+                                  ? const Icon(
+                                      CupertinoIcons.checkmark_alt,
+                                      color: Colors.white,
+                                      size: 18,
+                                    )
+                                  : null,
+                            ),
+                          );
+                        }).toList(),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 18),
-                  Divider(
-                    height: 1,
-                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                ),
+              ],
+            ),
+
+            // Schedule Section
+            InsetGroupedSection(
+              title: 'Schedule & Reminders',
+              dividerIndent: 16,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Repeat Schedule',
+                            'Reminder Times',
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                              color: AppColors.textPrimary(isDark),
                             ),
                           ),
-                          Text(
-                            _everyDay ? 'Every single day' : 'Specific days of the week',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                          CupertinoButton(
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(32, 32),
+                            onPressed: _pickTime,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  CupertinoIcons.add_circled_solid,
+                                  size: 18,
+                                  color: isDark
+                                      ? AppColors.primaryDark
+                                      : AppColors.primary,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Add Time',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark
+                                        ? AppColors.primaryDark
+                                        : AppColors.primary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                      Switch(
-                        value: _everyDay,
-                        activeThumbColor: AppColors.primary,
-                        onChanged: (v) => setState(() => _everyDay = v),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: _selectedTimes.map((t) {
+                          return Container(
+                            padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+                            decoration: BoxDecoration(
+                              color: (isDark
+                                      ? AppColors.primaryDark
+                                      : AppColors.primary)
+                                  .withValues(alpha: isDark ? 0.2 : 0.11),
+                              borderRadius: BorderRadius.circular(100),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  formatTime12(t),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures()
+                                    ],
+                                    color: isDark
+                                        ? AppColors.primaryDark
+                                        : AppColors.primary,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                GestureDetector(
+                                  onTap: () =>
+                                      setState(() => _selectedTimes.remove(t)),
+                                  child: Icon(
+                                    CupertinoIcons.xmark_circle_fill,
+                                    size: 17,
+                                    color: isDark
+                                        ? AppColors.primaryDark
+                                        : AppColors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
                       ),
                     ],
                   ),
-                  if (!_everyDay) ...[
-                    const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: List.generate(7, (i) {
-                        final dayNum = i + 1;
-                        final selected = _selectedDays.contains(dayNum);
-                        return GestureDetector(
-                          onTap: () => setState(() {
-                            if (selected) {
-                              _selectedDays.remove(dayNum);
-                            } else {
-                              _selectedDays.add(dayNum);
-                            }
-                          }),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? AppColors.primary
-                                  : (isDark ? AppColors.darkSurfaceSubtle : const Color(0xFFF0F4F8)),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: selected
-                                    ? AppColors.primary
-                                    : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                                width: 1,
-                              ),
-                            ),
-                            child: Center(
-                              child: Text(
-                                _dayLabels[i][0],
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: selected
-                                      ? Colors.white
-                                      : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Every Day',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textPrimary(isDark),
+                                  ),
                                 ),
-                              ),
+                                Text(
+                                  _everyDay
+                                      ? 'Repeats daily'
+                                      : 'Selected days of the week',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.textSecondary(isDark),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        );
-                      }),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 28),
-
-            // Save Action Button
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton(
-                onPressed: _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          CupertinoSwitch(
+                            value: _everyDay,
+                            activeTrackColor: AppColors.success,
+                            onChanged: (v) {
+                              HapticFeedback.selectionClick();
+                              setState(() => _everyDay = v);
+                            },
+                          ),
+                        ],
+                      ),
+                      if (!_everyDay) ...[
+                        const SizedBox(height: 14),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: List.generate(7, (i) {
+                            final dayNum = i + 1;
+                            final selected = _selectedDays.contains(dayNum);
+                            return GestureDetector(
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() {
+                                  if (selected) {
+                                    _selectedDays.remove(dayNum);
+                                  } else {
+                                    _selectedDays.add(dayNum);
+                                  }
+                                });
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 160),
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: selected
+                                      ? (isDark
+                                          ? AppColors.primaryDark
+                                          : AppColors.primary)
+                                      : (isDark
+                                          ? AppColors.darkSurfaceSubtle
+                                          : AppColors.lightBackground),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    _dayLabels[i],
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: selected
+                                          ? Colors.white
+                                          : AppColors.textSecondary(isDark),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-                child: Text(
-                  isEditing ? 'Save Changes' : 'Add Medication',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ],
+            ),
+
+            const SizedBox(height: 18),
+
+            CupertinoButton(
+              color: isDark ? AppColors.primaryDark : AppColors.primary,
+              borderRadius: BorderRadius.circular(14),
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              onPressed: _save,
+              child: Text(
+                isEditing ? 'Save Changes' : 'Add Medication',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
                 ),
               ),
             ),
 
             if (isEditing) ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: OutlinedButton.icon(
-                  onPressed: _delete,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.danger,
-                    side: const BorderSide(color: AppColors.danger, width: 1.2),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  ),
-                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                  label: const Text(
-                    'Remove Medication',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              const SizedBox(height: 10),
+              CupertinoButton(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                onPressed: _delete,
+                child: const Text(
+                  'Archive Medication',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.danger,
                   ),
                 ),
               ),
@@ -545,113 +614,75 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
 
   Widget _buildLivePreview(Color chosenColor, bool isDark) {
     final name = _nameController.text.trim().isEmpty
-        ? 'Medication Preview'
+        ? 'Medication Name'
         : _nameController.text.trim();
     final dosage = _dosageController.text.trim().isEmpty
-        ? 'Dose will appear here'
-        : _dosageController.text.trim();
+        ? 'Dosage · ${_selectedTimes.isNotEmpty ? formatTime12(_selectedTimes.first) : '8:00 AM'}'
+        : '${_dosageController.text.trim()}${_selectedTimes.isNotEmpty ? ' · ${formatTime12(_selectedTimes.first)}' : ''}';
     final purpose = _purposeController.text.trim();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader('LIVE PREVIEW', isDark),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.darkCard : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: chosenColor.withValues(alpha: 0.35),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: chosenColor.withValues(alpha: 0.08),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-            ],
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          IosIconBadge(
+            icon: iconForKey(_selectedIcon),
+            color: chosenColor,
+            size: 44,
+            iconSize: 23,
+            filled: false,
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: chosenColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(iconForKey(_selectedIcon), color: chosenColor, size: 26),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            name,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                    Flexible(
+                      child: Text(
+                        name,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.3,
+                          color: AppColors.textPrimary(isDark),
                         ),
-                        if (purpose.isNotEmpty) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: chosenColor.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              purpose,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: chosenColor,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      dosage,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                       ),
                     ),
+                    if (purpose.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      StatusBadge(
+                        label: purpose,
+                        variant: BadgeVariant.custom,
+                        customColor: chosenColor,
+                        fontSize: 10.5,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
-              ),
-              const Icon(Icons.check_circle_outline_rounded, color: AppColors.primary, size: 26),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  dosage,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: AppColors.textSecondary(isDark),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSectionHeader(String title, bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-        ),
+          Icon(
+            CupertinoIcons.circle,
+            size: 28,
+            color: isDark ? AppColors.darkTextTertiary : AppColors.lightBorder,
+          ),
+        ],
       ),
     );
   }

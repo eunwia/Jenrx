@@ -1,4 +1,6 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../db/database_helper.dart';
@@ -8,27 +10,33 @@ import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/med_icons.dart';
 import '../widgets/app_card.dart';
+import '../widgets/ios_components.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/custom_bottom_sheet.dart';
 import '../widgets/empty_state.dart';
 
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key});
+  final VoidCallback? onOpenKit;
+  final VoidCallback? onOpenSettings;
+
+  const CalendarScreen({
+    super.key,
+    this.onOpenKit,
+    this.onOpenSettings,
+  });
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
-  // 0: Medication Calendar, 1: Hospital Appointments
+  // 0: Medications, 1: Appointments
   int _activeTab = 0;
 
-  // Medication Calendar State
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
   Map<String, String> _compliance = {};
 
-  // Hospital Appointments State
   DateTime _apptFocusedDay = DateTime.now();
   DateTime? _apptSelectedDay;
   List<Appointment> _allAppointments = [];
@@ -42,6 +50,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _apptSelectedDay = _apptFocusedDay;
     _loadMedMonth(_focusedDay);
     _loadAppointments();
+  }
+
+  Future<void> _refreshAll() async {
+    await Future.wait([
+      _loadMedMonth(_focusedDay),
+      _loadAppointments(),
+    ]);
   }
 
   Future<void> _loadMedMonth(DateTime day) async {
@@ -78,8 +93,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
-  // --- Medication Day Details ---
-
   Future<void> _showMedDayDetail(DateTime day) async {
     final dateStr = DatabaseHelper.instance.formatDate(day);
     final meds = await DatabaseHelper.instance.getActiveMedications();
@@ -92,6 +105,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: Colors.transparent,
       builder: (bottomSheetContext) => StatefulBuilder(
         builder: (modalContext, setSheetState) {
           final isDark = Theme.of(modalContext).brightness == Brightness.dark;
@@ -101,28 +115,26 @@ class _CalendarScreenState extends State<CalendarScreen> {
             title: formatDateReadable(dateStr),
             subtitle: logs.isEmpty
                 ? 'No medications logged'
-                : '$takenCount of ${logs.length} taken',
+                : '$takenCount of ${logs.length} doses taken',
             child: logs.isEmpty
                 ? Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 36),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.event_busy_rounded,
-                            size: 48,
-                            color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary,
+                    padding: const EdgeInsets.symmetric(vertical: 32),
+                    child: Column(
+                      children: [
+                        Icon(
+                          CupertinoIcons.calendar_badge_minus,
+                          size: 40,
+                          color: AppColors.textTertiary(isDark),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'No dose entries for this day.',
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: AppColors.textSecondary(isDark),
                           ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'No dose entries for this day.',
-                            style: TextStyle(
-                              fontSize: 15,
-                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   )
                 : Column(
@@ -133,34 +145,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
                         decoration: BoxDecoration(
-                          color: taken
-                              ? (isDark ? AppColors.successDark.withValues(alpha: 0.3) : AppColors.successLight)
-                              : (isDark ? AppColors.dangerDark.withValues(alpha: 0.3) : AppColors.dangerLight),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: taken
-                                ? AppColors.success.withValues(alpha: 0.25)
-                                : AppColors.danger.withValues(alpha: 0.25),
-                            width: 1,
-                          ),
+                          color: isDark
+                              ? AppColors.darkSurfaceSubtle
+                              : AppColors.lightBackground,
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         child: Row(
                           children: [
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: (taken ? AppColors.success : AppColors.danger)
-                                    .withValues(alpha: 0.15),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                taken ? Icons.check_rounded : Icons.close_rounded,
-                                color: taken ? AppColors.success : AppColors.danger,
-                                size: 22,
-                              ),
+                            IosIconBadge(
+                              icon: taken
+                                  ? CupertinoIcons.checkmark_alt
+                                  : CupertinoIcons.xmark,
+                              color:
+                                  taken ? AppColors.success : AppColors.danger,
+                              size: 34,
+                              iconSize: 17,
+                              filled: false,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -169,65 +174,58 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                 children: [
                                   Text(
                                     med?.name ?? 'Unknown Medication',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary(isDark),
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  const SizedBox(height: 3),
+                                  const SizedBox(height: 2),
                                   Text(
                                     formatTime12(log.scheduledTime) +
-                                        (taken && log.takenAt != null && log.takenAt!.length >= 16
-                                            ? ' • Taken at ${formatTime12(log.takenAt!.substring(11, 16))}'
-                                            : (taken ? ' • Taken' : ' • Missed')),
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                                    ),
+                                        (taken &&
+                                                log.takenAt != null &&
+                                                log.takenAt!.length >= 16
+                                            ? ' · Taken at ${formatTime12(log.takenAt!.substring(11, 16))}'
+                                            : (taken ? ' · Taken' : ' · Missed')),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.textSecondary(isDark),
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                            IconButton(
-                              icon: Icon(
-                                Icons.delete_outline_rounded,
-                                size: 20,
-                                color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary,
-                              ),
+                            CupertinoButton(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(32, 32),
                               onPressed: () async {
-                                final confirm = await showDialog<bool>(
+                                final confirm = await showIosConfirmDialog(
                                   context: modalContext,
-                                  builder: (dialogCtx) => AlertDialog(
-                                    title: const Text('Delete Entry?'),
-                                    content: const Text('Are you sure you want to delete this log entry?'),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () => Navigator.pop(dialogCtx, false),
-                                        child: const Text('Cancel'),
-                                      ),
-                                      ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: AppColors.danger,
-                                          foregroundColor: Colors.white,
-                                        ),
-                                        onPressed: () => Navigator.pop(dialogCtx, true),
-                                        child: const Text('Delete'),
-                                      ),
-                                    ],
-                                  ),
+                                  title: 'Delete Entry?',
+                                  message:
+                                      'Are you sure you want to delete this log entry?',
+                                  confirmLabel: 'Delete',
                                 );
-                                if (confirm == true) {
-                                  await DatabaseHelper.instance.deleteLog(log.id!);
-                                  final refreshed = await DatabaseHelper.instance.getLogsForDate(dateStr);
+                                if (confirm) {
+                                  await DatabaseHelper.instance
+                                      .deleteLog(log.id!);
+                                  final refreshed = await DatabaseHelper
+                                      .instance
+                                      .getLogsForDate(dateStr);
                                   setSheetState(() => logs = refreshed);
                                   _loadMedMonth(_focusedDay);
                                 }
                               },
+                              child: Icon(
+                                CupertinoIcons.trash,
+                                size: 18,
+                                color: AppColors.textTertiary(isDark),
+                              ),
                             ),
                           ],
                         ),
@@ -240,7 +238,111 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
-  // --- Hospital Appointments CRUD ---
+  Future<void> _pickIosDate(
+    BuildContext ctx,
+    DateTime initial,
+    ValueChanged<DateTime> onPicked,
+  ) async {
+    DateTime temp = initial;
+    final isDark = Theme.of(ctx).brightness == Brightness.dark;
+    await showCupertinoModalPopup(
+      context: ctx,
+      builder: (popupCtx) => Container(
+        height: 290,
+        color: isDark ? AppColors.darkCard : Colors.white,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  CupertinoButton(
+                    child: const Text('Cancel'),
+                    onPressed: () => Navigator.pop(popupCtx),
+                  ),
+                  CupertinoButton(
+                    child: const Text('Done',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                    onPressed: () {
+                      onPicked(temp);
+                      Navigator.pop(popupCtx);
+                    },
+                  ),
+                ],
+              ),
+              Expanded(
+                child: CupertinoDatePicker(
+                  mode: CupertinoDatePickerMode.date,
+                  initialDateTime: initial,
+                  minimumYear: 2024,
+                  maximumYear: 2032,
+                  onDateTimeChanged: (d) => temp = d,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickIosTime(
+    BuildContext ctx,
+    String currentHHmm,
+    ValueChanged<String> onPicked,
+  ) async {
+    final parts = currentHHmm.split(':');
+    final now = DateTime.now();
+    DateTime temp = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      int.tryParse(parts[0]) ?? 9,
+      int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0,
+    );
+    final isDark = Theme.of(ctx).brightness == Brightness.dark;
+    await showCupertinoModalPopup(
+      context: ctx,
+      builder: (popupCtx) => Container(
+        height: 290,
+        color: isDark ? AppColors.darkCard : Colors.white,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  CupertinoButton(
+                    child: const Text('Cancel'),
+                    onPressed: () => Navigator.pop(popupCtx),
+                  ),
+                  CupertinoButton(
+                    child: const Text('Done',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                    onPressed: () {
+                      final formatted =
+                          '${temp.hour.toString().padLeft(2, '0')}:${temp.minute.toString().padLeft(2, '0')}';
+                      onPicked(formatted);
+                      Navigator.pop(popupCtx);
+                    },
+                  ),
+                ],
+              ),
+              Expanded(
+                child: CupertinoDatePicker(
+                  mode: CupertinoDatePickerMode.time,
+                  initialDateTime: temp,
+                  onDateTimeChanged: (d) => temp = d,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Future<void> _openAppointmentForm({Appointment? existing}) async {
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
@@ -249,7 +351,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final locationCtrl = TextEditingController(text: existing?.location ?? '');
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
 
-    String selectedDate = existing?.date ?? DatabaseHelper.instance.formatDate(DateTime.now());
+    String selectedDate =
+        existing?.date ?? DatabaseHelper.instance.formatDate(DateTime.now());
     String selectedTime = existing?.time ?? '09:00';
     int reminderMinutes = existing?.reminderMinutes ?? 60;
 
@@ -257,13 +360,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: Colors.transparent,
       builder: (bottomSheetContext) => StatefulBuilder(
         builder: (modalContext, setSheetState) {
           final isDark = Theme.of(modalContext).brightness == Brightness.dark;
 
           return CustomBottomSheet(
-            title: existing != null ? 'Edit Appointment' : 'New Hospital Appointment',
-            subtitle: 'Schedule consultations, laboratory tests, or checkups',
+            title: existing != null ? 'Edit Appointment' : 'New Appointment',
+            subtitle: 'Consultations, lab tests, or clinic visits',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -271,9 +375,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   controller: titleCtrl,
                   style: const TextStyle(fontSize: 15),
                   decoration: const InputDecoration(
-                    labelText: 'Appointment Title / Reason *',
-                    hintText: 'e.g. Cardiologist Checkup, Routine Blood Test',
-                    prefixIcon: Icon(Icons.medical_services_outlined),
+                    labelText: 'Appointment Title *',
+                    hintText: 'e.g. Cardiologist Checkup, Blood Test',
+                    prefixIcon: Icon(CupertinoIcons.calendar_badge_plus, size: 19),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -281,9 +385,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   controller: hospitalCtrl,
                   style: const TextStyle(fontSize: 15),
                   decoration: const InputDecoration(
-                    labelText: 'Hospital or Clinic Name *',
-                    hintText: 'e.g. City General Hospital, St. Luke’s',
-                    prefixIcon: Icon(Icons.local_hospital_outlined),
+                    labelText: 'Hospital or Clinic *',
+                    hintText: 'e.g. St. Luke’s Medical Center',
+                    prefixIcon: Icon(CupertinoIcons.building_2_fill, size: 19),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -291,55 +395,62 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   controller: doctorCtrl,
                   style: const TextStyle(fontSize: 15),
                   decoration: const InputDecoration(
-                    labelText: 'Doctor / Specialist Name (optional)',
-                    hintText: 'e.g. Dr. Emily Santos (Cardiologist)',
-                    prefixIcon: Icon(Icons.person_outline_rounded),
+                    labelText: 'Doctor / Specialist (optional)',
+                    hintText: 'e.g. Dr. Emily Santos',
+                    prefixIcon: Icon(CupertinoIcons.person, size: 19),
                   ),
                 ),
-                const SizedBox(height: 14),
-
-                // Date & Time pickers
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
-                      child: InkWell(
-                        onTap: () async {
-                          final current = DateTime.tryParse(selectedDate) ?? DateTime.now();
-                          final picked = await showDatePicker(
-                            context: modalContext,
-                            initialDate: current,
-                            firstDate: DateTime.now().subtract(const Duration(days: 365)),
-                            lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
-                          );
-                          if (picked != null) {
-                            setSheetState(() {
-                              selectedDate = DatabaseHelper.instance.formatDate(picked);
-                            });
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(14),
+                      child: GestureDetector(
+                        onTap: () => _pickIosDate(
+                          modalContext,
+                          DateTime.tryParse(selectedDate) ?? DateTime.now(),
+                          (d) => setSheetState(() {
+                            selectedDate =
+                                DatabaseHelper.instance.formatDate(d);
+                          }),
+                        ),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
                           decoration: BoxDecoration(
-                            border: Border.all(
-                              color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                            ),
-                            borderRadius: BorderRadius.circular(14),
+                            color: isDark
+                                ? AppColors.darkSurfaceSubtle
+                                : AppColors.lightBackground,
+                            borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.calendar_today_rounded, size: 18, color: AppColors.primary),
+                              const Icon(
+                                CupertinoIcons.calendar,
+                                size: 18,
+                                color: AppColors.info,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Date', style: TextStyle(fontSize: 11, color: isDark ? Colors.grey : Colors.grey[600])),
+                                    Text(
+                                      'Date',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary(isDark),
+                                      ),
+                                    ),
                                     Text(
                                       selectedDate,
-                                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -351,47 +462,50 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: InkWell(
-                        onTap: () async {
-                          final parts = selectedTime.split(':');
-                          final initialTime = TimeOfDay(
-                            hour: int.tryParse(parts[0]) ?? 9,
-                            minute: int.tryParse(parts[1]) ?? 0,
-                          );
-                          final picked = await showTimePicker(
-                            context: modalContext,
-                            initialTime: initialTime,
-                          );
-                          if (picked != null) {
-                            setSheetState(() {
-                              selectedTime =
-                                  '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
-                            });
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(14),
+                      child: GestureDetector(
+                        onTap: () => _pickIosTime(
+                          modalContext,
+                          selectedTime,
+                          (t) => setSheetState(() => selectedTime = t),
+                        ),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
                           decoration: BoxDecoration(
-                            border: Border.all(
-                              color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                            ),
-                            borderRadius: BorderRadius.circular(14),
+                            color: isDark
+                                ? AppColors.darkSurfaceSubtle
+                                : AppColors.lightBackground,
+                            borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.access_time_rounded, size: 18, color: AppColors.primary),
+                              const Icon(
+                                CupertinoIcons.clock,
+                                size: 18,
+                                color: AppColors.info,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Time', style: TextStyle(fontSize: 11, color: isDark ? Colors.grey : Colors.grey[600])),
+                                    Text(
+                                      'Time',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary(isDark),
+                                      ),
+                                    ),
                                     Text(
                                       formatTime12(selectedTime),
-                                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -404,158 +518,128 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-
                 TextField(
                   controller: locationCtrl,
                   style: const TextStyle(fontSize: 15),
                   decoration: const InputDecoration(
-                    labelText: 'Location / Room / Building (optional)',
+                    labelText: 'Room / Building (optional)',
                     hintText: 'e.g. Bldg B, 3rd Floor, Room 302',
-                    prefixIcon: Icon(Icons.place_outlined),
+                    prefixIcon: Icon(CupertinoIcons.location, size: 19),
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 TextField(
                   controller: notesCtrl,
                   style: const TextStyle(fontSize: 15),
                   decoration: const InputDecoration(
-                    labelText: 'Notes & Preparation Instructions (optional)',
-                    hintText: 'e.g. Bring previous lab results, 8 hours fasting',
-                    prefixIcon: Icon(Icons.note_alt_outlined),
+                    labelText: 'Preparation Notes (optional)',
+                    hintText: 'e.g. Bring previous lab results, 8h fasting',
+                    prefixIcon: Icon(CupertinoIcons.doc_text, size: 19),
                   ),
                 ),
-                const SizedBox(height: 14),
-
-                // Reminder selector
+                const SizedBox(height: 12),
                 DropdownButtonFormField<int>(
                   initialValue: reminderMinutes,
                   isExpanded: true,
                   decoration: const InputDecoration(
-                    labelText: 'Appointment Reminder',
-                    prefixIcon: Icon(Icons.notifications_active_outlined),
+                    labelText: 'Reminder Alert',
+                    prefixIcon: Icon(CupertinoIcons.bell, size: 19),
                   ),
                   items: const [
                     DropdownMenuItem(value: 0, child: Text('No reminder')),
-                    DropdownMenuItem(value: 30, child: Text('30 minutes before')),
+                    DropdownMenuItem(
+                        value: 30, child: Text('30 minutes before')),
                     DropdownMenuItem(value: 60, child: Text('1 hour before')),
                     DropdownMenuItem(value: 120, child: Text('2 hours before')),
                     DropdownMenuItem(value: 1440, child: Text('1 day before')),
                   ],
-                  onChanged: (v) => setSheetState(() => reminderMinutes = v ?? 60),
+                  onChanged: (v) =>
+                      setSheetState(() => reminderMinutes = v ?? 60),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 22),
+                CupertinoButton(
+                  color: AppColors.info,
+                  borderRadius: BorderRadius.circular(14),
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  onPressed: () async {
+                    final title = titleCtrl.text.trim();
+                    final hospital = hospitalCtrl.text.trim();
+                    if (title.isEmpty || hospital.isEmpty) return;
 
-                // Action buttons: Cancel & Save
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                        onPressed: () => Navigator.pop(bottomSheetContext),
-                        child: const Text('Cancel'),
-                      ),
+                    final appt = Appointment(
+                      id: existing?.id,
+                      title: title,
+                      hospital: hospital,
+                      doctor: doctorCtrl.text.trim().isEmpty
+                          ? null
+                          : doctorCtrl.text.trim(),
+                      date: selectedDate,
+                      time: selectedTime,
+                      location: locationCtrl.text.trim().isEmpty
+                          ? null
+                          : locationCtrl.text.trim(),
+                      notes: notesCtrl.text.trim().isEmpty
+                          ? null
+                          : notesCtrl.text.trim(),
+                      reminderMinutes: reminderMinutes,
+                    );
+
+                    final db = DatabaseHelper.instance;
+                    if (existing != null) {
+                      await NotificationService.cancelForAppointment(
+                          existing.id!);
+                      await db.updateAppointment(appt);
+                      await NotificationService.scheduleForAppointment(appt);
+                    } else {
+                      final id = await db.insertAppointment(appt);
+                      await NotificationService.scheduleForAppointment(
+                          appt.copyWith(id: id));
+                    }
+
+                    if (bottomSheetContext.mounted) {
+                      Navigator.pop(bottomSheetContext);
+                    }
+                    _loadAppointments();
+                  },
+                  child: Text(
+                    existing != null ? 'Save Changes' : 'Save Appointment',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                        onPressed: () async {
-                          final title = titleCtrl.text.trim();
-                          final hospital = hospitalCtrl.text.trim();
-                          if (title.isEmpty || hospital.isEmpty) {
-                            ScaffoldMessenger.of(modalContext).showSnackBar(
-                              SnackBar(
-                                content: const Text('Please enter an appointment title and hospital name.'),
-                                backgroundColor: AppColors.danger,
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                            );
-                            return;
-                          }
-
-                          final appt = Appointment(
-                            id: existing?.id,
-                            title: title,
-                            hospital: hospital,
-                            doctor: doctorCtrl.text.trim().isEmpty ? null : doctorCtrl.text.trim(),
-                            date: selectedDate,
-                            time: selectedTime,
-                            location: locationCtrl.text.trim().isEmpty ? null : locationCtrl.text.trim(),
-                            notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
-                            reminderMinutes: reminderMinutes,
-                          );
-
-                          final db = DatabaseHelper.instance;
-                          if (existing != null) {
-                            await NotificationService.cancelForAppointment(existing.id!);
-                            await db.updateAppointment(appt);
-                            await NotificationService.scheduleForAppointment(appt);
-                          } else {
-                            final id = await db.insertAppointment(appt);
-                            await NotificationService.scheduleForAppointment(appt.copyWith(id: id));
-                          }
-
-                          if (bottomSheetContext.mounted) {
-                            Navigator.pop(bottomSheetContext);
-                          }
-                          _loadAppointments();
-                        },
-                        child: Text(
-                          existing != null ? 'Save Changes' : 'Save Appointment',
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-
                 if (existing != null) ...[
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.danger,
-                        side: const BorderSide(color: AppColors.danger, width: 1.2),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                      onPressed: () async {
-                        final confirm = await showDialog<bool>(
-                          context: modalContext,
-                          builder: (dCtx) => AlertDialog(
-                            title: const Text('Delete Appointment?'),
-                            content: Text('Remove appointment for "${existing.title}"?'),
-                            actions: [
-                              TextButton(onPressed: () => Navigator.pop(dCtx, false), child: const Text('Cancel')),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
-                                onPressed: () => Navigator.pop(dCtx, true),
-                                child: const Text('Delete'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirm == true) {
-                          await NotificationService.cancelForAppointment(existing.id!);
-                          await DatabaseHelper.instance.deleteAppointment(existing.id!);
-                          if (bottomSheetContext.mounted) {
-                            Navigator.pop(bottomSheetContext);
-                          }
-                          _loadAppointments();
+                  const SizedBox(height: 10),
+                  CupertinoButton(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    onPressed: () async {
+                      final confirm = await showIosConfirmDialog(
+                        context: modalContext,
+                        title: 'Delete Appointment?',
+                        message:
+                            'Remove appointment for "${existing.title}"?',
+                        confirmLabel: 'Delete',
+                      );
+                      if (confirm) {
+                        await NotificationService.cancelForAppointment(
+                            existing.id!);
+                        await DatabaseHelper.instance
+                            .deleteAppointment(existing.id!);
+                        if (bottomSheetContext.mounted) {
+                          Navigator.pop(bottomSheetContext);
                         }
-                      },
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: const Text('Delete Appointment'),
+                        _loadAppointments();
+                      }
+                    },
+                    child: const Text(
+                      'Delete Appointment',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.danger,
+                      ),
                     ),
                   ),
                 ],
@@ -570,53 +654,94 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dateKicker = DateFormat('EEEE, MMMM d').format(DateTime.now());
+    final bottomPad = MediaQuery.of(context).padding.bottom + 84;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-      children: [
-        // Two-Tab Segmented Selector
-        _buildSegmentedTabSelector(isDark),
-
-        const SizedBox(height: 14),
-
-        if (_activeTab == 0)
-          _buildMedicationCalendarView(isDark)
-        else
-          _buildHospitalAppointmentsView(isDark),
-      ],
-    );
-  }
-
-  Widget _buildSegmentedTabSelector(bool isDark) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : const Color(0xFFE5E9F0),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: (isDark ? AppColors.darkBorder : AppColors.lightBorder).withValues(alpha: 0.8),
-          width: 1,
+    return SafeArea(
+      bottom: false,
+      child: CustomScrollView(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
         ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildTabPill(
-              title: 'Medication Calendar',
-              icon: Icons.medication_outlined,
-              isSelected: _activeTab == 0,
-              onTap: () => setState(() => _activeTab = 0),
-              isDark: isDark,
+        slivers: [
+          CupertinoSliverRefreshControl(onRefresh: _refreshAll),
+          SliverToBoxAdapter(
+            child: IosLargeTitleBar(
+              title: 'Schedule',
+              kicker: dateKicker,
+              actions: [
+                if (_activeTab == 1)
+                  IosNavIconButton(
+                    icon: CupertinoIcons.add,
+                    color: AppColors.info,
+                    tooltip: 'New Appointment',
+                    onPressed: () => _openAppointmentForm(),
+                  ),
+                if (widget.onOpenSettings != null)
+                  IosNavIconButton(
+                    icon: CupertinoIcons.gear_solid,
+                    color: AppColors.textSecondary(isDark),
+                    tooltip: 'Settings',
+                    onPressed: widget.onOpenSettings!,
+                  ),
+              ],
             ),
           ),
-          const SizedBox(width: 4),
-          Expanded(
-            child: _buildTabPill(
-              title: 'Hospital Appointments',
-              icon: Icons.local_hospital_outlined,
-              isSelected: _activeTab == 1,
-              onTap: () => setState(() => _activeTab = 1),
-              isDark: isDark,
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                SizedBox(
+                  width: double.infinity,
+                  child: CupertinoSlidingSegmentedControl<int>(
+                    groupValue: _activeTab,
+                    backgroundColor: isDark
+                        ? AppColors.darkCard
+                        : const Color(0xFFE5E5EA),
+                    thumbColor:
+                        isDark ? AppColors.darkSurfaceSubtle : Colors.white,
+                    children: {
+                      0: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Text(
+                          'Medications',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: _activeTab == 0
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: AppColors.textPrimary(isDark),
+                          ),
+                        ),
+                      ),
+                      1: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Text(
+                          'Appointments',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: _activeTab == 1
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: AppColors.textPrimary(isDark),
+                          ),
+                        ),
+                      ),
+                    },
+                    onValueChanged: (v) {
+                      if (v != null) {
+                        HapticFeedback.selectionClick();
+                        setState(() => _activeTab = v);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(height: 14),
+                if (_activeTab == 0)
+                  _buildMedicationCalendarView(isDark)
+                else
+                  _buildHospitalAppointmentsView(isDark),
+              ]),
             ),
           ),
         ],
@@ -624,140 +749,83 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
-  Widget _buildTabPill({
-    required String title,
-    required IconData icon,
-    required bool isSelected,
-    required VoidCallback onTap,
-    required bool isDark,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark ? AppColors.primary : Colors.white)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: isSelected && !isDark
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isSelected
-                  ? (isDark ? Colors.white : AppColors.primary)
-                  : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected
-                      ? (isDark ? Colors.white : AppColors.lightTextPrimary)
-                      : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ==========================================
-  // VIEW A: Medication Calendar
-  // ==========================================
-
   Widget _buildMedicationCalendarView(bool isDark) {
     final perfectDays = _compliance.values.where((v) => v == 'green').length;
     final partialDays = _compliance.values.where((v) => v == 'yellow').length;
     final missedDays = _compliance.values.where((v) => v == 'red').length;
     final totalLoggedDays = perfectDays + partialDays + missedDays;
-    final adherencePct = totalLoggedDays > 0 ? ((perfectDays / totalLoggedDays) * 100).round() : 100;
+    final adherencePct = totalLoggedDays > 0
+        ? ((perfectDays / totalLoggedDays) * 100).round()
+        : 100;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Adherence Overview Card
         AppCard(
           padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'MEDICATION ADHERENCE',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+              HealthProgressRing(
+                progress: adherencePct / 100.0,
+                size: 74,
+                strokeWidth: 8,
+                color: adherencePct >= 80
+                    ? AppColors.success
+                    : AppColors.warning,
+                center: Text(
+                  '$adherencePct%',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: AppColors.textPrimary(isDark),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$perfectDays perfect ${perfectDays == 1 ? 'day' : 'days'}',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                        color: AppColors.textPrimary(isDark),
+                      ),
                     ),
-                  ),
-                  StatusBadge(
-                    label: '$adherencePct% Adherence',
-                    variant: adherencePct >= 80 ? BadgeVariant.success : BadgeVariant.warning,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                '$perfectDays perfect ${perfectDays == 1 ? 'day' : 'days'} this month',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
-                  color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                    const SizedBox(height: 2),
+                    Text(
+                      'Tap any date to inspect dose logs',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary(isDark),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 4,
+                      children: [
+                        _buildLegendItem(
+                            AppColors.success, '$perfectDays full', isDark),
+                        _buildLegendItem(
+                            AppColors.warning, '$partialDays partial', isDark),
+                        _buildLegendItem(
+                            AppColors.danger, '$missedDays missed', isDark),
+                      ],
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Tap any day to review dosage history & logs',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              // Legend row with Wrap to avoid overflow
-              Wrap(
-                spacing: 14,
-                runSpacing: 6,
-                children: [
-                  _buildLegendItem(AppColors.success, 'Perfect ($perfectDays)', isDark),
-                  _buildLegendItem(AppColors.warning, 'Partial ($partialDays)', isDark),
-                  _buildLegendItem(AppColors.danger, 'Missed ($missedDays)', isDark),
-                ],
               ),
             ],
           ),
         ),
-
-        const SizedBox(height: 16),
-
-        // TableCalendar Card for Medication
+        const SizedBox(height: 14),
         AppCard(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
           child: TableCalendar(
             firstDay: DateTime(2024, 1, 1),
             lastDay: DateTime(2030, 12, 31),
@@ -768,38 +836,40 @@ class _CalendarScreenState extends State<CalendarScreen> {
               titleCentered: true,
               titleTextStyle: TextStyle(
                 fontSize: 17,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 letterSpacing: -0.3,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                color: AppColors.textPrimary(isDark),
               ),
               leftChevronIcon: Icon(
-                Icons.chevron_left_rounded,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                CupertinoIcons.chevron_back,
+                size: 19,
+                color: isDark ? AppColors.primaryDark : AppColors.primary,
               ),
               rightChevronIcon: Icon(
-                Icons.chevron_right_rounded,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                CupertinoIcons.chevron_forward,
+                size: 19,
+                color: isDark ? AppColors.primaryDark : AppColors.primary,
               ),
             ),
             daysOfWeekStyle: DaysOfWeekStyle(
               weekdayStyle: TextStyle(
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                color: AppColors.textTertiary(isDark),
               ),
               weekendStyle: TextStyle(
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                color: AppColors.textTertiary(isDark),
               ),
             ),
             calendarStyle: CalendarStyle(
               todayDecoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.15),
+                color: AppColors.primary.withValues(alpha: 0.14),
                 shape: BoxShape.circle,
               ),
-              todayTextStyle: const TextStyle(
-                color: AppColors.primary,
+              todayTextStyle: TextStyle(
+                color: isDark ? AppColors.primaryDark : AppColors.primary,
                 fontWeight: FontWeight.w700,
               ),
               selectedDecoration: const BoxDecoration(
@@ -813,12 +883,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
               defaultTextStyle: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                color: AppColors.textPrimary(isDark),
               ),
               weekendTextStyle: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                color: AppColors.textPrimary(isDark),
               ),
               outsideDaysVisible: false,
             ),
@@ -854,16 +924,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
-  // ==========================================
-  // VIEW B: Hospital Appointments Calendar
-  // ==========================================
-
   Widget _buildHospitalAppointmentsView(bool isDark) {
     if (_loadingAppts) {
-      return const Center(child: CircularProgressIndicator());
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 48),
+        child: Center(child: CupertinoActivityIndicator(radius: 13)),
+      );
     }
 
-    // Filter appointments for selected day (if any) or all upcoming
     final selectedDayStr = _apptSelectedDay != null
         ? DatabaseHelper.instance.formatDate(_apptSelectedDay!)
         : null;
@@ -873,83 +941,75 @@ class _CalendarScreenState extends State<CalendarScreen> {
         : _allAppointments;
 
     final upcomingCount = _allAppointments
-        .where((a) => a.date.compareTo(DatabaseHelper.instance.formatDate(DateTime.now())) >= 0)
+        .where((a) =>
+            a.date.compareTo(
+                DatabaseHelper.instance.formatDate(DateTime.now())) >=
+            0)
         .length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Hospital Appointments Summary Card
         AppCard(
           padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'HOSPITAL APPOINTMENTS',
+              const IosIconBadge(
+                icon: CupertinoIcons.building_2_fill,
+                color: AppColors.info,
+                size: 46,
+                iconSize: 22,
+                filled: false,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      upcomingCount > 0
+                          ? '$upcomingCount upcoming ${upcomingCount == 1 ? 'visit' : 'visits'}'
+                          : 'No upcoming visits',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                        letterSpacing: -0.4,
+                        color: AppColors.textPrimary(isDark),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  StatusBadge(
-                    label: '$upcomingCount Upcoming',
-                    variant: upcomingCount > 0 ? BadgeVariant.info : BadgeVariant.neutral,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                upcomingCount > 0
-                    ? '$upcomingCount medical ${upcomingCount == 1 ? 'visit' : 'visits'} scheduled'
-                    : 'No upcoming hospital appointments',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
-                  color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                    const SizedBox(height: 2),
+                    Text(
+                      'Doctor checkups, labs & clinic schedules',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary(isDark),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                'Track doctor checkups, laboratory dates, and clinic visits',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                ),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              CupertinoButton(
+                color: AppColors.info,
+                borderRadius: BorderRadius.circular(12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                minimumSize: const Size(36, 36),
+                onPressed: () => _openAppointmentForm(),
+                child: const Text(
+                  'Add',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
                   ),
-                  onPressed: () => _openAppointmentForm(),
-                  icon: const Icon(Icons.add_rounded, size: 20, color: Colors.white),
-                  label: const Text('Schedule New Appointment', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                 ),
               ),
             ],
           ),
         ),
-
-        const SizedBox(height: 16),
-
-        // Hospital Appointments Calendar Card
+        const SizedBox(height: 14),
         AppCard(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
           child: TableCalendar(
             firstDay: DateTime(2024, 1, 1),
             lastDay: DateTime(2030, 12, 31),
@@ -960,34 +1020,36 @@ class _CalendarScreenState extends State<CalendarScreen> {
               titleCentered: true,
               titleTextStyle: TextStyle(
                 fontSize: 17,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 letterSpacing: -0.3,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                color: AppColors.textPrimary(isDark),
               ),
-              leftChevronIcon: Icon(
-                Icons.chevron_left_rounded,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+              leftChevronIcon: const Icon(
+                CupertinoIcons.chevron_back,
+                size: 19,
+                color: AppColors.info,
               ),
-              rightChevronIcon: Icon(
-                Icons.chevron_right_rounded,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+              rightChevronIcon: const Icon(
+                CupertinoIcons.chevron_forward,
+                size: 19,
+                color: AppColors.info,
               ),
             ),
             daysOfWeekStyle: DaysOfWeekStyle(
               weekdayStyle: TextStyle(
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                color: AppColors.textTertiary(isDark),
               ),
               weekendStyle: TextStyle(
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                color: AppColors.textTertiary(isDark),
               ),
             ),
             calendarStyle: CalendarStyle(
               todayDecoration: BoxDecoration(
-                color: AppColors.info.withValues(alpha: 0.15),
+                color: AppColors.info.withValues(alpha: 0.14),
                 shape: BoxShape.circle,
               ),
               todayTextStyle: const TextStyle(
@@ -995,7 +1057,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 fontWeight: FontWeight.w700,
               ),
               selectedDecoration: const BoxDecoration(
-                color: AppColors.primary,
+                color: AppColors.info,
                 shape: BoxShape.circle,
               ),
               selectedTextStyle: const TextStyle(
@@ -1005,12 +1067,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
               defaultTextStyle: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                color: AppColors.textPrimary(isDark),
               ),
               weekendTextStyle: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                color: AppColors.textPrimary(isDark),
               ),
               outsideDaysVisible: false,
             ),
@@ -1021,7 +1083,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
             onDaySelected: (selected, focused) {
               setState(() {
                 if (isSameDay(_apptSelectedDay, selected)) {
-                  // Toggle off filter if clicked twice
                   _apptSelectedDay = null;
                 } else {
                   _apptSelectedDay = selected;
@@ -1046,214 +1107,169 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ),
           ),
         ),
-
         const SizedBox(height: 16),
-
-        // Section Title
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              selectedDayStr != null
-                  ? 'APPOINTMENTS ON ${DateFormat('MMM d, yyyy').format(_apptSelectedDay!)}'
-                  : 'ALL SCHEDULED APPOINTMENTS',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-              ),
+        if (displayedAppointments.isEmpty)
+          AppCard(
+            child: EmptyStateView(
+              icon: CupertinoIcons.calendar_badge_plus,
+              accentColor: AppColors.info,
+              title: selectedDayStr != null
+                  ? 'No Visits on This Date'
+                  : 'No Hospital Appointments',
+              description: selectedDayStr != null
+                  ? 'Tap "Show All" or schedule a visit for this day.'
+                  : 'Keep all your hospital dates, lab tests, and doctor visits organized.',
+              actionLabel: 'Schedule Appointment',
+              onAction: () => _openAppointmentForm(),
             ),
-            if (selectedDayStr != null)
-              GestureDetector(
-                onTap: () => setState(() => _apptSelectedDay = null),
-                child: const Text(
-                  'Show All',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        // Appointments List
-        if (displayedAppointments.isEmpty) ...[
-          EmptyStateView(
-            icon: Icons.local_hospital_outlined,
-            title: selectedDayStr != null ? 'No Visits on This Date' : 'No Hospital Appointments',
-            description: selectedDayStr != null
-                ? 'No medical appointments scheduled for this selected day.'
-                : 'Keep all your hospital dates, lab tests, and doctor checkups organized.',
-            actionLabel: 'Schedule Appointment',
-            onAction: () => _openAppointmentForm(),
+          )
+        else
+          InsetGroupedSection(
+            title: selectedDayStr != null
+                ? 'Visits on ${DateFormat('MMM d, yyyy').format(_apptSelectedDay!)}'
+                : 'All Scheduled Visits',
+            trailing: selectedDayStr != null
+                ? GestureDetector(
+                    onTap: () => setState(() => _apptSelectedDay = null),
+                    child: const Text(
+                      'Show All',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.info,
+                      ),
+                    ),
+                  )
+                : null,
+            margin: EdgeInsets.zero,
+            dividerIndent: 62,
+            children: displayedAppointments
+                .map((appt) => _buildAppointmentRow(appt, isDark))
+                .toList(),
           ),
-        ] else ...[
-          ...displayedAppointments.map((appt) => _buildAppointmentCard(appt, isDark)),
-        ],
       ],
     );
   }
 
-  Widget _buildAppointmentCard(Appointment appt, bool isDark) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: AppCard(
+  Widget _buildAppointmentRow(Appointment appt, bool isDark) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        splashFactory: NoSplash.splashFactory,
+        highlightColor:
+            (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
         onTap: () => _openAppointmentForm(existing: appt),
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: AppColors.info.withValues(alpha: isDark ? 0.25 : 0.12),
-                borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const IosIconBadge(
+                icon: CupertinoIcons.building_2_fill,
+                color: AppColors.info,
+                size: 38,
+                iconSize: 19,
+                filled: false,
               ),
-              child: const Icon(Icons.local_hospital_rounded, color: AppColors.info, size: 24),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          appt.title,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.3,
-                            color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      StatusBadge(
-                        label: formatTime12(appt.time),
-                        variant: BadgeVariant.info,
-                        fontSize: 11,
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.only(top: 2),
-                        child: Icon(Icons.business_rounded, size: 13, color: Colors.grey),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          appt.hospital + (appt.doctor != null && appt.doctor!.isNotEmpty ? ' • ${appt.doctor}' : ''),
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.event_rounded, size: 13, color: Colors.grey),
-                          const SizedBox(width: 4),
-                          Text(
-                            formatDateReadable(appt.date),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (appt.reminderMinutes > 0)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.alarm_on_rounded, size: 13, color: AppColors.primary),
-                            const SizedBox(width: 3),
-                            Text(
-                              '${appt.reminderMinutes >= 1440 ? '1d' : '${appt.reminderMinutes}m'} reminder',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                  if (appt.location != null && appt.location!.isNotEmpty) ...[
-                    const SizedBox(height: 4),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Padding(
-                          padding: EdgeInsets.only(top: 2),
-                          child: Icon(Icons.place_outlined, size: 13, color: Colors.grey),
-                        ),
-                        const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            appt.location!,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                            ),
+                            appt.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.3,
+                              color: AppColors.textPrimary(isDark),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        StatusBadge(
+                          label: formatTime12(appt.time),
+                          variant: BadgeVariant.custom,
+                          customColor: AppColors.info,
+                          fontSize: 11,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
                           ),
                         ),
                       ],
                     ),
-                  ],
-                  if (appt.notes != null && appt.notes!.isNotEmpty) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
-                      'Prep: ${appt.notes}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontStyle: FontStyle.italic,
-                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                      ),
+                      appt.hospital +
+                          (appt.doctor != null && appt.doctor!.isNotEmpty
+                              ? ' · ${appt.doctor}'
+                              : ''),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: AppColors.textSecondary(isDark),
+                      ),
                     ),
+                    const SizedBox(height: 3),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 2,
+                      children: [
+                        Text(
+                          formatDateReadable(appt.date),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textTertiary(isDark),
+                          ),
+                        ),
+                        if (appt.reminderMinutes > 0)
+                          Text(
+                            '· ${appt.reminderMinutes >= 1440 ? '1d' : '${appt.reminderMinutes}m'} alert',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? AppColors.primaryDark
+                                  : AppColors.primary,
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (appt.location != null &&
+                        appt.location!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        appt.location!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary(isDark),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(width: 6),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary,
-            ),
-          ],
+              const SizedBox(width: 6),
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Icon(
+                  CupertinoIcons.chevron_forward,
+                  size: 15,
+                  color: AppColors.textTertiary(isDark),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1264,8 +1280,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 8,
-          height: 8,
+          width: 7,
+          height: 7,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 5),
@@ -1274,7 +1290,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+            color: AppColors.textSecondary(isDark),
           ),
         ),
       ],

@@ -1,7 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/app_settings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
+import '../widgets/ios_components.dart';
 import 'manage_medications_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -23,198 +26,323 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: const Text('Settings'),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 44),
         children: [
-          // Section 1: Appearance
-          _buildSectionTitle('APPEARANCE', isDark),
-          AppCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Column(
-              children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
+          // Section 1: Display & Appearance (iOS Settings style)
+          InsetGroupedSection(
+            title: 'Display & Appearance',
+            dividerIndent: 58,
+            children: [
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Row(
+                  children: [
+                    const IosIconBadge(
+                      icon: CupertinoIcons.moon_fill,
+                      color: AppColors.info,
+                      size: 30,
+                      iconSize: 17,
                     ),
-                    child: const Icon(Icons.dark_mode_outlined, color: AppColors.primary, size: 20),
-                  ),
-                  title: const Text('Dark Mode', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Calming dark palette for night viewing', style: TextStyle(fontSize: 12)),
-                  value: settings.themeMode == ThemeMode.dark,
-                  activeThumbColor: AppColors.primary,
-                  onChanged: (v) => setState(() => settings.setDarkMode(v)),
-                ),
-                Divider(
-                  height: 1,
-                  color: (isDark ? AppColors.darkBorder : AppColors.lightBorder).withValues(alpha: 0.8),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(Icons.format_size_rounded, color: AppColors.primary, size: 20),
-                          ),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Text(
-                              'Text Size',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          Text(
+                            'Dark Mode',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textPrimary(isDark),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: isDark ? AppColors.darkSurfaceSubtle : AppColors.primaryLight,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              _sizeLabel(settings.textSize),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
+                          Text(
+                            'True OLED black for night viewing',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary(isDark),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          _buildTextSizeTile(AppTextSize.small, 'Small', isDark),
-                          const SizedBox(width: 8),
-                          _buildTextSizeTile(AppTextSize.medium, 'Medium', isDark),
-                          const SizedBox(width: 8),
-                          _buildTextSizeTile(AppTextSize.large, 'Large', isDark),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: isDark ? AppColors.darkSurfaceSubtle : const Color(0xFFF0F4F8),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.remove_red_eye_outlined, size: 16, color: AppColors.primary),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Live Preview: Take 1 Tablet with water',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
-          // Section 2: Medication Library
-          _buildSectionTitle('MEDICATION MANAGEMENT', isDark),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              leading: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.medical_information_outlined, color: AppColors.success, size: 20),
-              ),
-              title: const Text('Manage Medications', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-              subtitle: const Text('View active list, edit schedules or archive', style: TextStyle(fontSize: 12)),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const ManageMedicationsScreen()),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
-          // Section 3: Language
-          _buildSectionTitle('LANGUAGE & LOCALIZATION', isDark),
-          AppCard(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(
-              children: AppLanguage.values.map((lang) {
-                final isSelected = settings.language == lang;
-                return ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                  title: Text(
-                    _label(lang),
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected
-                          ? AppColors.primary
-                          : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
                     ),
-                  ),
-                  trailing: isSelected
-                      ? const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 22)
-                      : null,
-                  onTap: () => setState(() => settings.setLanguage(lang)),
-                );
-              }).toList(),
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
-          // Section 4: Privacy & Information
-          _buildSectionTitle('ABOUT & DATA PRIVACY', isDark),
-          AppCard(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+                    CupertinoSwitch(
+                      value: settings.themeMode == ThemeMode.dark,
+                      activeTrackColor: AppColors.success,
+                      onChanged: (v) {
+                        HapticFeedback.selectionClick();
+                        setState(() => settings.setDarkMode(v));
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        const IosIconBadge(
+                          icon: CupertinoIcons.textformat_size,
+                          color: AppColors.primary,
+                          size: 30,
+                          iconSize: 16,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            'Text Size',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textPrimary(isDark),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _sizeLabel(settings.textSize),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: AppColors.textSecondary(isDark),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: CupertinoSlidingSegmentedControl<AppTextSize>(
+                        groupValue: settings.textSize,
+                        backgroundColor: isDark
+                            ? AppColors.darkSurfaceSubtle
+                            : AppColors.lightBackground,
+                        thumbColor:
+                            isDark ? const Color(0xFF48484A) : Colors.white,
+                        children: {
+                          AppTextSize.small: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Text(
+                              'Small',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight:
+                                    settings.textSize == AppTextSize.small
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                color: AppColors.textPrimary(isDark),
+                              ),
+                            ),
+                          ),
+                          AppTextSize.medium: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Text(
+                              'Medium',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight:
+                                    settings.textSize == AppTextSize.medium
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                color: AppColors.textPrimary(isDark),
+                              ),
+                            ),
+                          ),
+                          AppTextSize.large: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Text(
+                              'Large',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight:
+                                    settings.textSize == AppTextSize.large
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                color: AppColors.textPrimary(isDark),
+                              ),
+                            ),
+                          ),
+                        },
+                        onValueChanged: (v) {
+                          if (v != null) {
+                            HapticFeedback.selectionClick();
+                            setState(() => settings.setTextSize(v));
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     Container(
-                      width: 36,
-                      height: 36,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
                       decoration: BoxDecoration(
-                        color: AppColors.info.withValues(alpha: 0.12),
+                        color: isDark
+                            ? AppColors.darkSurfaceSubtle
+                            : AppColors.lightBackground,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.shield_outlined, color: AppColors.info, size: 20),
+                      child: Row(
+                        children: [
+                          Icon(
+                            CupertinoIcons.eye,
+                            size: 15,
+                            color: isDark
+                                ? AppColors.primaryDark
+                                : AppColors.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Preview: Take 1 Tablet with water',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: AppColors.textPrimary(isDark),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(width: 12),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          // Section 2: Medications
+          InsetGroupedSection(
+            title: 'Medications',
+            children: [
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  splashFactory: NoSplash.splashFactory,
+                  onTap: () =>
+                      pushIos(context, const ManageMedicationsScreen()),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        const IosIconBadge(
+                          icon: CupertinoIcons.capsule_fill,
+                          color: AppColors.success,
+                          size: 30,
+                          iconSize: 16,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Manage Medications',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textPrimary(isDark),
+                                ),
+                              ),
+                              Text(
+                                'Edit schedules, dosages, or archive',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary(isDark),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          CupertinoIcons.chevron_forward,
+                          size: 16,
+                          color: AppColors.textTertiary(isDark),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // Section 3: Language
+          InsetGroupedSection(
+            title: 'Language',
+            dividerIndent: 16,
+            children: AppLanguage.values.map((lang) {
+              final isSelected = settings.language == lang;
+              return Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  splashFactory: NoSplash.splashFactory,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => settings.setLanguage(lang));
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 13,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _label(lang),
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: AppColors.textPrimary(isDark),
+                            ),
+                          ),
+                        ),
+                        if (isSelected)
+                          Icon(
+                            CupertinoIcons.checkmark_alt,
+                            color: isDark
+                                ? AppColors.primaryDark
+                                : AppColors.primary,
+                            size: 20,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+
+          // Section 4: About & Data Privacy
+          InsetGroupedSection(
+            title: 'About & Privacy',
+            dividerIndent: 58,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const IosIconBadge(
+                      icon: CupertinoIcons.lock_shield_fill,
+                      color: AppColors.teal,
+                      size: 30,
+                      iconSize: 17,
+                    ),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -222,136 +350,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Text(
                             '100% Offline & Private',
                             style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary(isDark),
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             'All health records stay securely on your device',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                            ),
                             softWrap: true,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary(isDark),
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Divider(
-                  height: 1,
-                  color: (isDark ? AppColors.darkBorder : AppColors.lightBorder).withValues(alpha: 0.8),
-                ),
-                const SizedBox(height: 12),
-                Row(
+              ),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                child: Row(
                   children: [
                     Expanded(
                       child: Text(
                         'JCares Med Tracker',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: AppColors.textPrimary(isDark),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Text(
                       'v1.0.0+1',
                       style: TextStyle(
-                        fontSize: 13,
-                        color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary,
+                        fontSize: 14,
+                        color: AppColors.textTertiary(isDark),
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildTextSizeTile(AppTextSize size, String label, bool isDark) {
-    final isSelected = settings.textSize == size;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => settings.setTextSize(size)),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors.primary
-                : (isDark ? AppColors.darkSurfaceSubtle : const Color(0xFFF0F4F8)),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isSelected
-                  ? AppColors.primary
-                  : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-              width: 1.5,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Aa',
-                style: TextStyle(
-                  fontSize: size == AppTextSize.small
-                      ? 14
-                      : (size == AppTextSize.medium ? 17 : 20),
-                  fontWeight: FontWeight.w700,
-                  color: isSelected
-                      ? Colors.white
-                      : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected
-                      ? Colors.white
-                      : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   String _sizeLabel(AppTextSize size) => switch (size) {
-        AppTextSize.small => 'Small (88%)',
-        AppTextSize.medium => 'Medium (Default)',
-        AppTextSize.large => 'Large (118%)',
+        AppTextSize.small => 'Small',
+        AppTextSize.medium => 'Default',
+        AppTextSize.large => 'Large',
       };
-
-  Widget _buildSectionTitle(String title, bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-        ),
-      ),
-    );
-  }
 
   String _label(AppLanguage l) => switch (l) {
         AppLanguage.english => 'English',

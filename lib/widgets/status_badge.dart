@@ -51,16 +51,16 @@ class StatusBadge extends StatelessWidget {
         fg = AppColors.danger;
         break;
       case BadgeVariant.info:
-        bg = isDark ? const Color(0xFF1B2A4A) : AppColors.primaryLight;
-        fg = AppColors.primary;
+        bg = isDark ? const Color(0xFF142847) : AppColors.primaryLight;
+        fg = isDark ? AppColors.primaryDark : AppColors.primary;
         break;
       case BadgeVariant.neutral:
-        bg = isDark ? AppColors.darkSurfaceSubtle : const Color(0xFFECEFF3);
+        bg = isDark ? AppColors.darkSurfaceSubtle : const Color(0xFFE5E5EA);
         fg = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
         break;
       case BadgeVariant.custom:
         final c = customColor ?? AppColors.primary;
-        bg = c.withValues(alpha: isDark ? 0.25 : 0.12);
+        bg = c.withValues(alpha: isDark ? 0.24 : 0.13);
         fg = customTextColor ?? c;
         break;
     }
@@ -69,7 +69,7 @@ class StatusBadge extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(100),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -85,7 +85,7 @@ class StatusBadge extends StatelessWidget {
               fontSize: fontSize,
               fontWeight: FontWeight.w600,
               color: fg,
-              letterSpacing: -0.1,
+              letterSpacing: -0.2,
             ),
           ),
         ],

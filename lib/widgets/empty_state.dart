@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
@@ -8,6 +9,7 @@ class EmptyStateView extends StatelessWidget {
   final String description;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final Color? accentColor;
 
   const EmptyStateView({
     super.key,
@@ -17,73 +19,70 @@ class EmptyStateView extends StatelessWidget {
     required this.description,
     this.actionLabel,
     this.onAction,
+    this.accentColor,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryTextColor = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final secondaryTextColor = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final accent = accentColor ?? (isDark ? AppColors.primaryDark : AppColors.primary);
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 36),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (imageAsset != null) ...[
-              Image.asset(
-                imageAsset!,
-                width: 150,
-                height: 150,
-                fit: BoxFit.contain,
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: isDark ? 0.18 : 0.11),
+                shape: BoxShape.circle,
               ),
-              const SizedBox(height: 20),
-            ] else if (icon != null) ...[
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkSurfaceSubtle : const Color(0xFFF0F4F8),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  icon,
-                  size: 34,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                ),
+              child: Icon(
+                icon ?? CupertinoIcons.capsule_fill,
+                size: 30,
+                color: accent,
               ),
-              const SizedBox(height: 20),
-            ],
+            ),
+            const SizedBox(height: 18),
             Text(
               title,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 19,
                 fontWeight: FontWeight.w700,
-                letterSpacing: -0.3,
-                color: primaryTextColor,
+                letterSpacing: -0.4,
+                color: AppColors.textPrimary(isDark),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               description,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
-                color: secondaryTextColor,
+                color: AppColors.textSecondary(isDark),
                 height: 1.4,
               ),
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 20),
-              ElevatedButton(
+              CupertinoButton(
+                color: accent,
+                borderRadius: BorderRadius.circular(14),
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
                 onPressed: onAction,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                child: Text(
+                  actionLabel!,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    letterSpacing: -0.2,
+                  ),
                 ),
-                child: Text(actionLabel!),
               ),
             ],
           ],

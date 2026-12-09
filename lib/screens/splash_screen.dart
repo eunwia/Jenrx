@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../db/database_helper.dart';
 import '../theme/app_theme.dart';
@@ -21,7 +22,7 @@ class _SplashScreenState extends State<SplashScreen>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 900),
     );
 
     _fadeAnimation = CurvedAnimation(
@@ -29,10 +30,10 @@ class _SplashScreenState extends State<SplashScreen>
       curve: const Interval(0.0, 0.7, curve: Curves.easeOut),
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.92, end: 1.0).animate(
+    _scaleAnimation = Tween<double>(begin: 0.9, end: 1.0).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0.0, 0.8, curve: Curves.easeOutCubic),
+        curve: const Interval(0.0, 0.85, curve: Curves.easeOutCubic),
       ),
     );
 
@@ -43,15 +44,16 @@ class _SplashScreenState extends State<SplashScreen>
   Future<void> _start() async {
     await Future.wait([
       DatabaseHelper.instance.database,
-      Future.delayed(const Duration(milliseconds: 1800)),
+      Future.delayed(const Duration(milliseconds: 1400)),
     ]);
     if (!mounted) return;
 
     Navigator.pushReplacement(
       context,
       PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 400),
-        pageBuilder: (context, animation, secondaryAnimation) => const HomeScreen(),
+        transitionDuration: const Duration(milliseconds: 350),
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            const HomeScreen(),
         transitionsBuilder: (context, animation, secondaryAnimation, child) =>
             FadeTransition(opacity: animation, child: child),
       ),
@@ -67,10 +69,9 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? AppColors.darkBackground : AppColors.lightBackground;
 
     return Scaffold(
-      backgroundColor: bg,
+      backgroundColor: AppColors.bg(isDark),
       body: SafeArea(
         child: Center(
           child: FadeTransition(
@@ -80,62 +81,67 @@ class _SplashScreenState extends State<SplashScreen>
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
+                  // Apple Health-style App Icon Squircle
                   Container(
-                    width: 110,
-                    height: 110,
-                    padding: const EdgeInsets.all(16),
+                    width: 96,
+                    height: 96,
                     decoration: BoxDecoration(
                       color: isDark ? AppColors.darkCard : Colors.white,
-                      borderRadius: BorderRadius.circular(28),
+                      borderRadius: BorderRadius.circular(24),
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.primary.withValues(alpha: isDark ? 0.2 : 0.12),
+                          color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.08),
                           blurRadius: 24,
                           offset: const Offset(0, 8),
                         ),
                       ],
                     ),
-                    child: Image.asset(
-                      'assets/images/splash_screen_illus.png',
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Icon(
-                        Icons.medication_rounded,
-                        size: 54,
-                        color: AppColors.primary,
-                      ),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        const Positioned(
+                          top: 16,
+                          right: 16,
+                          child: Icon(
+                            CupertinoIcons.heart_fill,
+                            size: 28,
+                            color: AppColors.healthPink,
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 18,
+                          left: 18,
+                          child: Icon(
+                            CupertinoIcons.capsule_fill,
+                            size: 36,
+                            color: isDark ? AppColors.primaryDark : AppColors.primary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 24),
                   Text(
                     'JCares',
                     style: TextStyle(
                       fontSize: 32,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.8,
-                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.9,
+                      color: AppColors.textPrimary(isDark),
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
-                    'Your Daily Medication & Health Tracker',
+                    'Medications & Health',
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                       letterSpacing: -0.2,
+                      color: AppColors.textSecondary(isDark),
                     ),
                   ),
-                  const SizedBox(height: 48),
-                  SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        AppColors.primary.withValues(alpha: 0.8),
-                      ),
-                    ),
-                  ),
+                  const SizedBox(height: 44),
+                  const CupertinoActivityIndicator(radius: 11),
                 ],
               ),
             ),
