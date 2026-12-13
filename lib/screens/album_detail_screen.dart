@@ -915,6 +915,8 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        centerTitle: _selectionMode,
+        titleSpacing: _selectionMode ? null : 0,
         leading: _selectionMode
             ? CupertinoButton(
                 padding: const EdgeInsets.only(left: 12),
@@ -941,6 +943,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                 ),
               )
             : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     widget.album['title'],
