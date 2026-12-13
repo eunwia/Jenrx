@@ -547,9 +547,10 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
     final source = await showCupertinoModalPopup<ImageSource>(
       context: context,
       builder: (ctx) => CupertinoActionSheet(
-        title: const Text('Add Record Photo'),
-        message:
-            const Text('Choose a source for your prescription or lab report'),
+        title: const Text('Add Record Photos'),
+        message: const Text(
+          'Take a photo or select one or multiple photos from your library',
+        ),
         actions: [
           CupertinoActionSheetAction(
             onPressed: () => Navigator.pop(ctx, ImageSource.camera),
@@ -557,53 +558,92 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
           ),
           CupertinoActionSheetAction(
             onPressed: () => Navigator.pop(ctx, ImageSource.gallery),
-            child: const Text('Choose from Library'),
+            child: const Text('Choose from Library (Single or Multiple)'),
           ),
         ],
         cancelButton: CupertinoActionSheetAction(
           isDefaultAction: true,
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Cancel'),
+          child: Text(AppStrings.t('cancel')),
         ),
       ),
     );
     if (source == null) return;
 
-    final picked = await ImagePicker()
-        .pickImage(source: source, imageQuality: 85, maxWidth: 1600);
-    if (picked == null) return;
+    final List<XFile> pickedFiles;
+    if (source == ImageSource.camera) {
+      final single = await ImagePicker()
+          .pickImage(source: ImageSource.camera, imageQuality: 85, maxWidth: 1600);
+      if (single == null) return;
+      pickedFiles = [single];
+    } else {
+      pickedFiles = await ImagePicker()
+          .pickMultiImage(imageQuality: 85, maxWidth: 1600);
+      if (pickedFiles.isEmpty) return;
+    }
 
     final dir = await getApplicationDocumentsDirectory();
-    final fileName = 'rx_${DateTime.now().millisecondsSinceEpoch}.jpg';
-    final savedImage = await File(picked.path).copy('${dir.path}/$fileName');
+    final baseTs = DateTime.now().millisecondsSinceEpoch;
+    final savedPaths = <String>[];
+    for (int i = 0; i < pickedFiles.length; i++) {
+      final fileName = 'rx_${baseTs}_$i.jpg';
+      final saved = await File(pickedFiles[i].path).copy('${dir.path}/$fileName');
+      savedPaths.add(saved.path);
+    }
 
     if (!mounted) return;
-    final label = await _promptPhotoLabel(imagePath: savedImage.path);
+    final label = await _promptPhotoLabel(
+      imagePath: savedPaths.first,
+      photoCount: savedPaths.length,
+    );
     if (!mounted) return;
 
     final db = DatabaseHelper.instance;
-    await db.insertAlbumItem(
-      _albumId,
-      savedImage.path,
-      db.formatDate(DateTime.now()),
-      label: label,
-    );
+    final today = db.formatDate(DateTime.now());
+    for (final path in savedPaths) {
+      await db.insertAlbumItem(
+        _albumId,
+        path,
+        today,
+        label: label,
+      );
+    }
     _load();
+
+    if (savedPaths.length > 1 && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Added ${savedPaths.length} photos to album.'),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      );
+    }
   }
 
   Future<String?> _promptPhotoLabel({
     required String imagePath,
     String? initialLabel,
+    int photoCount = 1,
   }) async {
     final ctrl = TextEditingController(text: initialLabel ?? '');
+    final isBulk = photoCount > 1;
     final result = await showModalBottomSheet<String?>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
         return CustomBottomSheet(
-          title: initialLabel == null ? 'Label Photo (Optional)' : 'Edit Label',
-          subtitle: 'Add a medicine name or note to easily find this photo',
+          title: initialLabel != null
+              ? 'Edit Label'
+              : (isBulk
+                  ? 'Label $photoCount Photos (Optional)'
+                  : 'Label Photo (Optional)'),
+          subtitle: isBulk
+              ? 'Apply one label to all $photoCount photos, or leave blank to label individually later'
+              : 'Add a medicine name or note to easily find this photo',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -611,17 +651,45 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                 borderRadius: BorderRadius.circular(12),
                 child: SizedBox(
                   height: 120,
-                  child: Image.file(
-                    File(imagePath),
-                    fit: BoxFit.cover,
-                    cacheWidth: 400,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.file(
+                        File(imagePath),
+                        fit: BoxFit.cover,
+                        cacheWidth: 400,
+                      ),
+                      if (isBulk)
+                        Positioned(
+                          right: 10,
+                          bottom: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.65),
+                              borderRadius: BorderRadius.circular(100),
+                            ),
+                            child: Text(
+                              '+${photoCount - 1} more',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
               const SizedBox(height: 14),
               TextField(
                 controller: ctrl,
-                autofocus: true,
+                autofocus: !isBulk,
                 textCapitalization: TextCapitalization.sentences,
                 style: const TextStyle(fontSize: 16),
                 decoration: const InputDecoration(
@@ -637,9 +705,11 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 15),
                 onPressed: () => Navigator.pop(sheetCtx, ctrl.text.trim()),
                 child: Text(
-                  initialLabel == null
-                      ? AppStrings.t('save_photo')
-                      : AppStrings.t('save_label'),
+                  initialLabel != null
+                      ? AppStrings.t('save_label')
+                      : (isBulk
+                          ? 'Save $photoCount Photos'
+                          : AppStrings.t('save_photo')),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
