@@ -84,9 +84,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Scaffold(
+        return Scaffold(
       appBar: AppBar(
         title: Text(AppStrings.t('settings')),
       ),
@@ -138,7 +141,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       activeTrackColor: AppColors.success,
                       onChanged: (v) {
                         HapticFeedback.selectionClick();
-                        setState(() => settings.setDarkMode(v));
+                        settings.setDarkMode(v);
                       },
                     ),
                   ],
@@ -237,7 +240,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         onValueChanged: (v) {
                           if (v != null) {
                             HapticFeedback.selectionClick();
-                            setState(() => settings.setTextSize(v));
+                            settings.setTextSize(v);
                           }
                         },
                       ),
@@ -483,8 +486,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: InkWell(
                   splashFactory: NoSplash.splashFactory,
                   onTap: () {
+                    if (settings.language == lang) return;
                     HapticFeedback.selectionClick();
-                    setState(() => settings.setLanguage(lang));
+                    settings.setLanguage(lang);
+                    final msg = switch (lang) {
+                      AppLanguage.english => 'Switched to English',
+                      AppLanguage.tagalog => 'Lumipat sa Tagalog (Filipino)',
+                      AppLanguage.bisaya => 'Gibag-o ngadto sa Bisaya (Cebuano)',
+                    };
+                    final messenger = ScaffoldMessenger.of(context);
+                    messenger.hideCurrentSnackBar();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(msg),
+                        duration: const Duration(milliseconds: 1600),
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    );
                   },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -706,6 +727,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ],
       ),
+    );
+      },
     );
   }
 
