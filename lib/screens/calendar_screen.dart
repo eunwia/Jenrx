@@ -1097,66 +1097,35 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: CupertinoButton(
-                      color: AppColors.info.withValues(alpha: 0.13),
-                      borderRadius: BorderRadius.circular(12),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                      minimumSize: const Size(36, 36),
-                      onPressed: _openAllAppointmentsView,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            CupertinoIcons.list_bullet,
-                            size: 16,
-                            color: AppColors.info,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '${AppStrings.t('view_all')} (${_allAppointments.length})',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.info,
-                            ),
-                          ),
-                        ],
+              SizedBox(
+                width: double.infinity,
+                child: CupertinoButton(
+                  color: AppColors.info.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(12),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 10),
+                  minimumSize: const Size(36, 36),
+                  onPressed: _openAllAppointmentsView,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        CupertinoIcons.list_bullet,
+                        size: 16,
+                        color: AppColors.info,
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  CupertinoButton(
-                    color: AppColors.info,
-                    borderRadius: BorderRadius.circular(12),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
-                    minimumSize: const Size(36, 36),
-                    onPressed: () => _openAppointmentForm(),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          CupertinoIcons.add,
-                          size: 16,
-                          color: Colors.white,
+                      const SizedBox(width: 6),
+                      Text(
+                        '${AppStrings.t('view_all')} (${_allAppointments.length})',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.info,
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          AppStrings.t('add'),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ],
           ),
