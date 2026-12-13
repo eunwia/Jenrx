@@ -8,11 +8,18 @@ class DatabaseHelper {
   DatabaseHelper._privateConstructor();
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
 
+  static const int _dbVersion = 13;
   static Database? _database;
+  static int? _openedVersion;
 
   Future<Database> get database async {
-    if (_database != null) return _database!;
+    if (_database != null && _openedVersion == _dbVersion) return _database!;
+    if (_database != null) {
+      await _database!.close();
+      _database = null;
+    }
     _database = await _initDatabase();
+    _openedVersion = _dbVersion;
     return _database!;
   }
 
@@ -24,6 +31,7 @@ class DatabaseHelper {
     if (_database != null) {
       await _database!.close();
       _database = null;
+      _openedVersion = null;
     }
   }
 
@@ -31,7 +39,7 @@ class DatabaseHelper {
     String path = await getDatabaseFilePath();
     return await openDatabase(
       path,
-      version: 13,
+      version: _dbVersion,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
