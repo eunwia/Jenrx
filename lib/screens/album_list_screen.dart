@@ -298,118 +298,142 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
     final subCount = (summary?['subCount'] as int?) ?? 0;
     final totalItems = count + subCount;
     final cover = summary?['cover'] as String?;
+    final hasCover = cover != null && File(cover).existsSync();
     final desc = album['description'] as String?;
+    final hasDesc = desc != null && desc.trim().isNotEmpty;
 
-    return AppCard(
-      padding: EdgeInsets.zero,
-      borderRadius: BorderRadius.circular(16),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () async {
         await pushIos(context, AlbumDetailScreen(album: album));
         _load();
       },
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (cover != null && File(cover).existsSync())
-                  Image.file(
-                    File(cover),
-                    fit: BoxFit.cover,
-                    cacheWidth: 400,
-                    errorBuilder: (_, _, _) =>
-                        _buildFolderPlaceholder(color, isDark),
-                  )
-                else
-                  _buildFolderPlaceholder(color, isDark),
-                Positioned(
-                  top: 8,
-                  left: 8,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(100),
+          AspectRatio(
+            aspectRatio: 1.0,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (hasCover)
+                    Image.file(
+                      File(cover),
+                      fit: BoxFit.cover,
+                      cacheWidth: 400,
+                      errorBuilder: (_, _, _) =>
+                          _buildFolderPlaceholder(color, isDark),
+                    )
+                  else
+                    _buildFolderPlaceholder(color, isDark),
+                  if (hasCover)
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.0, 0.35, 0.75, 1.0],
+                            colors: [
+                              Colors.black.withValues(alpha: 0.16),
+                              Colors.transparent,
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.28),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
-                          ),
+                  // Subtle glass 3-dots menu (top-right)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: GestureDetector(
+                      onTap: () => _editAlbum(album),
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: hasCover
+                              ? Colors.black.withValues(alpha: 0.38)
+                              : (isDark
+                                  ? Colors.white.withValues(alpha: 0.12)
+                                  : Colors.black.withValues(alpha: 0.06)),
+                          shape: BoxShape.circle,
                         ),
-                        const SizedBox(width: 5),
-                        Text(
-                          '$totalItems',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
+                        child: Icon(
+                          CupertinoIcons.ellipsis,
+                          size: 15,
+                          color: hasCover
+                              ? Colors.white
+                              : AppColors.textSecondary(isDark),
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-                Positioned(
-                  top: 6,
-                  right: 6,
-                  child: GestureDetector(
-                    onTap: () => _editAlbum(album),
+                  // Subtle Apple-style count pill (bottom-left)
+                  Positioned(
+                    left: 8,
+                    bottom: 8,
                     child: Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        shape: BoxShape.circle,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
                       ),
-                      child: const Icon(
-                        CupertinoIcons.ellipsis,
-                        size: 16,
-                        color: Colors.white,
+                      decoration: BoxDecoration(
+                        color: hasCover
+                            ? Colors.black.withValues(alpha: 0.45)
+                            : (isDark
+                                ? Colors.white.withValues(alpha: 0.12)
+                                : Colors.white.withValues(alpha: 0.85)),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '$totalItems',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: hasCover
+                              ? Colors.white
+                              : AppColors.textPrimary(isDark),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
+          const SizedBox(height: 7),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  album['title'],
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.3,
-                    color: AppColors.textPrimary(isDark),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  desc != null && desc.isNotEmpty
-                      ? desc
-                      : _albumCountLabel(subCount, count),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary(isDark),
-                  ),
-                ),
-              ],
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Text(
+              album['title'],
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.3,
+                color: AppColors.textPrimary(isDark),
+              ),
+            ),
+          ),
+          const SizedBox(height: 1),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Text(
+              hasDesc ? desc.trim() : _albumCountLabel(subCount, count),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                letterSpacing: -0.1,
+                color: AppColors.textSecondary(isDark),
+              ),
             ),
           ),
         ],
@@ -419,12 +443,14 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
 
   Widget _buildFolderPlaceholder(Color color, bool isDark) {
     return Container(
-      color: color.withValues(alpha: isDark ? 0.2 : 0.11),
+      color: isDark
+          ? AppColors.darkCard
+          : color.withValues(alpha: 0.10),
       child: Center(
         child: Icon(
           CupertinoIcons.folder_fill,
-          size: 48,
-          color: color.withValues(alpha: 0.85),
+          size: 54,
+          color: color.withValues(alpha: isDark ? 0.9 : 0.82),
         ),
       ),
     );
@@ -493,9 +519,9 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        childAspectRatio: 0.88,
+                        crossAxisSpacing: 14,
+                        mainAxisSpacing: 18,
+                        childAspectRatio: 0.77,
                       ),
                       itemCount: _albums.length,
                       itemBuilder: (context, i) =>
