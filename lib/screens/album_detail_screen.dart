@@ -558,7 +558,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
           ),
           CupertinoActionSheetAction(
             onPressed: () => Navigator.pop(ctx, ImageSource.gallery),
-            child: const Text('Choose from Library (Single or Multiple)'),
+            child: const Text('Choose from Gallery'),
           ),
         ],
         cancelButton: CupertinoActionSheetAction(
