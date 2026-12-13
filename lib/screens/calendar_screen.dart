@@ -356,6 +356,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
         DatabaseHelper.instance.formatDate(_apptSelectedDay ?? DateTime.now());
     String selectedTime = existing?.time ?? '09:00';
     int reminderMinutes = existing?.reminderMinutes ?? 60;
+    String? titleError;
+    String? hospitalError;
 
     await showModalBottomSheet(
       context: context,
@@ -375,20 +377,38 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 TextField(
                   controller: titleCtrl,
                   style: const TextStyle(fontSize: 15),
-                  decoration: const InputDecoration(
+                  onChanged: (_) {
+                    if (titleError != null) {
+                      setSheetState(() => titleError = null);
+                    }
+                  },
+                  decoration: InputDecoration(
                     labelText: 'Appointment Title *',
                     hintText: 'e.g. Cardiologist Checkup, Blood Test',
-                    prefixIcon: Icon(CupertinoIcons.calendar_badge_plus, size: 19),
+                    errorText: titleError,
+                    prefixIcon: const Icon(
+                      CupertinoIcons.calendar_badge_plus,
+                      size: 19,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: hospitalCtrl,
                   style: const TextStyle(fontSize: 15),
-                  decoration: const InputDecoration(
+                  onChanged: (_) {
+                    if (hospitalError != null) {
+                      setSheetState(() => hospitalError = null);
+                    }
+                  },
+                  decoration: InputDecoration(
                     labelText: 'Hospital or Clinic *',
                     hintText: 'e.g. St. Luke’s Medical Center',
-                    prefixIcon: Icon(CupertinoIcons.building_2_fill, size: 19),
+                    errorText: hospitalError,
+                    prefixIcon: const Icon(
+                      CupertinoIcons.building_2_fill,
+                      size: 19,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -557,7 +577,43 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   onChanged: (v) =>
                       setSheetState(() => reminderMinutes = v ?? 60),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 18),
+                if (titleError != null || hospitalError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.danger.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            CupertinoIcons.exclamationmark_circle_fill,
+                            size: 17,
+                            color: AppColors.danger,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              titleError != null && hospitalError != null
+                                  ? 'Please enter the appointment title and hospital/clinic.'
+                                  : (titleError ?? hospitalError!),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.danger,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 CupertinoButton(
                   color: AppColors.info,
                   borderRadius: BorderRadius.circular(14),
@@ -565,7 +621,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   onPressed: () async {
                     final title = titleCtrl.text.trim();
                     final hospital = hospitalCtrl.text.trim();
-                    if (title.isEmpty || hospital.isEmpty) return;
+                    if (title.isEmpty || hospital.isEmpty) {
+                      HapticFeedback.heavyImpact();
+                      setSheetState(() {
+                        titleError = title.isEmpty
+                            ? 'Appointment title is required'
+                            : null;
+                        hospitalError = hospital.isEmpty
+                            ? 'Hospital or clinic is required'
+                            : null;
+                      });
+                      return;
+                    }
 
                     final appt = Appointment(
                       id: existing?.id,
