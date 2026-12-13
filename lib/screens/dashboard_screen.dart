@@ -7,6 +7,7 @@ import '../db/database_helper.dart';
 import '../l10n/strings.dart';
 import '../models/medication.dart';
 import '../models/med_log.dart';
+import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/album_colors.dart';
 import '../utils/med_icons.dart';
@@ -575,13 +576,51 @@ class DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Future<void> _deleteMedication(Medication med) async {
+    if (med.id == null) return;
+    await NotificationService.cancelForMedication(med);
+    await DatabaseHelper.instance.archiveMedication(med.id!);
+    refresh();
+  }
+
   Widget _buildMedicationRow(MedLog log, Medication med, bool isDark) {
     final taken = log.isTaken;
     final medColor = colorFromHex(med.color);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return Dismissible(
+      key: ValueKey('med_log_${log.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        color: AppColors.danger,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Text(
+              'Delete',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            SizedBox(width: 6),
+            Icon(CupertinoIcons.trash_fill, color: Colors.white, size: 19),
+          ],
+        ),
+      ),
+      confirmDismiss: (_) => showIosConfirmDialog(
+        context: context,
+        title: 'Delete Medication?',
+        message:
+            'Are you sure you want to delete ${med.name}? Scheduled alarms for this medication will also be removed.',
+        confirmLabel: 'Delete',
+      ),
+      onDismissed: (_) => _deleteMedication(med),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
         splashFactory: NoSplash.splashFactory,
         highlightColor:
             (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
@@ -706,6 +745,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
