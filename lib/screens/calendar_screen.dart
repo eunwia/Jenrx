@@ -47,7 +47,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   void initState() {
     super.initState();
     _selectedDay = _focusedDay;
-    _apptSelectedDay = _apptFocusedDay;
+    _apptSelectedDay = null;
     _loadMedMonth(_focusedDay);
     _loadAppointments();
   }
@@ -925,6 +925,26 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
+  Future<void> _openAllAppointmentsView() async {
+    await pushIos(
+      context,
+      _AllAppointmentsScreen(
+        onAdd: () async {
+          await _openAppointmentForm();
+        },
+        onEdit: (appt) async {
+          await _openAppointmentForm(existing: appt);
+        },
+        buildRow: (appt, isDark, onTap) => _buildAppointmentRow(
+          appt,
+          isDark,
+          onTapOverride: onTap,
+        ),
+      ),
+    );
+    _loadAppointments();
+  }
+
   Widget _buildHospitalAppointmentsView(bool isDark) {
     if (_loadingAppts) {
       return const Padding(
@@ -933,77 +953,142 @@ class _CalendarScreenState extends State<CalendarScreen> {
       );
     }
 
+    final todayStr = DatabaseHelper.instance.formatDate(DateTime.now());
     final selectedDayStr = _apptSelectedDay != null
         ? DatabaseHelper.instance.formatDate(_apptSelectedDay!)
         : null;
 
-    final displayedAppointments = selectedDayStr != null
-        ? _allAppointments.where((a) => a.date == selectedDayStr).toList()
-        : _allAppointments;
+    final upcomingAppointments = _allAppointments
+        .where((a) => a.date.compareTo(todayStr) >= 0)
+        .toList()
+      ..sort((a, b) {
+        final cmp = a.date.compareTo(b.date);
+        return cmp != 0 ? cmp : a.time.compareTo(b.time);
+      });
 
-    final upcomingCount = _allAppointments
-        .where((a) =>
-            a.date.compareTo(
-                DatabaseHelper.instance.formatDate(DateTime.now())) >=
-            0)
-        .length;
+    final upcomingCount = upcomingAppointments.length;
+
+    final List<Appointment> displayedAppointments;
+    final String listTitle;
+    if (selectedDayStr != null) {
+      displayedAppointments =
+          _allAppointments.where((a) => a.date == selectedDayStr).toList();
+      listTitle =
+          'Visits on ${DateFormat('MMM d, yyyy').format(_apptSelectedDay!)}';
+    } else if (upcomingAppointments.isNotEmpty) {
+      displayedAppointments = upcomingAppointments;
+      listTitle = 'Upcoming Visits';
+    } else {
+      displayedAppointments = _allAppointments;
+      listTitle = 'All Scheduled Visits';
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppCard(
-          padding: const EdgeInsets.all(18),
-          child: Row(
+          padding: const EdgeInsets.all(16),
+          child: Column(
             children: [
-              const IosIconBadge(
-                icon: CupertinoIcons.building_2_fill,
-                color: AppColors.info,
-                size: 46,
-                iconSize: 22,
-                filled: false,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      upcomingCount > 0
-                          ? '$upcomingCount upcoming ${upcomingCount == 1 ? 'visit' : 'visits'}'
-                          : 'No upcoming visits',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.4,
-                        color: AppColors.textPrimary(isDark),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Doctor checkups, labs & clinic schedules',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary(isDark),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              CupertinoButton(
-                color: AppColors.info,
-                borderRadius: BorderRadius.circular(12),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                minimumSize: const Size(36, 36),
-                onPressed: () => _openAppointmentForm(),
-                child: const Text(
-                  'Add',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
+              Row(
+                children: [
+                  const IosIconBadge(
+                    icon: CupertinoIcons.building_2_fill,
+                    color: AppColors.info,
+                    size: 46,
+                    iconSize: 22,
+                    filled: false,
                   ),
-                ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          upcomingCount > 0
+                              ? '$upcomingCount upcoming ${upcomingCount == 1 ? 'visit' : 'visits'}'
+                              : 'No upcoming visits',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.4,
+                            color: AppColors.textPrimary(isDark),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Doctor checkups, labs & clinic schedules',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary(isDark),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: CupertinoButton(
+                      color: AppColors.info.withValues(alpha: 0.13),
+                      borderRadius: BorderRadius.circular(12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      minimumSize: const Size(36, 36),
+                      onPressed: _openAllAppointmentsView,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            CupertinoIcons.list_bullet,
+                            size: 16,
+                            color: AppColors.info,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'View All (${_allAppointments.length})',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.info,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  CupertinoButton(
+                    color: AppColors.info,
+                    borderRadius: BorderRadius.circular(12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 10),
+                    minimumSize: const Size(36, 36),
+                    onPressed: () => _openAppointmentForm(),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          CupertinoIcons.add,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'Add',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1112,37 +1197,43 @@ class _CalendarScreenState extends State<CalendarScreen> {
         const SizedBox(height: 16),
         if (displayedAppointments.isEmpty)
           AppCard(
-            child: EmptyStateView(
-              icon: CupertinoIcons.calendar_badge_plus,
-              accentColor: AppColors.info,
-              title: selectedDayStr != null
-                  ? 'No Visits on This Date'
-                  : 'No Hospital Appointments',
-              description: selectedDayStr != null
-                  ? 'Tap "Show All" or schedule a visit for this day.'
-                  : 'Keep all your hospital dates, lab tests, and doctor visits organized.',
-              actionLabel: 'Schedule Appointment',
-              onAction: () => _openAppointmentForm(),
+            child: Column(
+              children: [
+                EmptyStateView(
+                  icon: CupertinoIcons.calendar_badge_plus,
+                  accentColor: AppColors.info,
+                  title: selectedDayStr != null
+                      ? 'No Visits on This Date'
+                      : 'No Hospital Appointments',
+                  description: selectedDayStr != null
+                      ? 'Show all upcoming visits or schedule one for this day.'
+                      : 'Keep all your hospital dates, lab tests, and doctor visits organized.',
+                  actionLabel: selectedDayStr != null
+                      ? 'Show All Upcoming'
+                      : 'Schedule Appointment',
+                  onAction: selectedDayStr != null
+                      ? () => setState(() => _apptSelectedDay = null)
+                      : () => _openAppointmentForm(),
+                ),
+              ],
             ),
           )
         else
           InsetGroupedSection(
-            title: selectedDayStr != null
-                ? 'Visits on ${DateFormat('MMM d, yyyy').format(_apptSelectedDay!)}'
-                : 'All Scheduled Visits',
-            trailing: selectedDayStr != null
-                ? GestureDetector(
-                    onTap: () => setState(() => _apptSelectedDay = null),
-                    child: const Text(
-                      'Show All',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.info,
-                      ),
-                    ),
-                  )
-                : null,
+            title: listTitle,
+            trailing: GestureDetector(
+              onTap: selectedDayStr != null
+                  ? () => setState(() => _apptSelectedDay = null)
+                  : _openAllAppointmentsView,
+              child: Text(
+                selectedDayStr != null ? 'Show Upcoming' : 'View All',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.info,
+                ),
+              ),
+            ),
             margin: EdgeInsets.zero,
             dividerIndent: 62,
             children: displayedAppointments
@@ -1153,14 +1244,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
-  Widget _buildAppointmentRow(Appointment appt, bool isDark) {
+  Widget _buildAppointmentRow(
+    Appointment appt,
+    bool isDark, {
+    VoidCallback? onTapOverride,
+  }) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
         splashFactory: NoSplash.splashFactory,
         highlightColor:
             (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
-        onTap: () => _openAppointmentForm(existing: appt),
+        onTap: onTapOverride ?? () => _openAppointmentForm(existing: appt),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           child: Row(
@@ -1296,6 +1391,157 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _AllAppointmentsScreen extends StatefulWidget {
+  final Future<void> Function() onAdd;
+  final Future<void> Function(Appointment) onEdit;
+  final Widget Function(Appointment appt, bool isDark, VoidCallback onTap)
+      buildRow;
+
+  const _AllAppointmentsScreen({
+    required this.onAdd,
+    required this.onEdit,
+    required this.buildRow,
+  });
+
+  @override
+  State<_AllAppointmentsScreen> createState() => _AllAppointmentsScreenState();
+}
+
+class _AllAppointmentsScreenState extends State<_AllAppointmentsScreen> {
+  List<Appointment> _appointments = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final list = await DatabaseHelper.instance.getAllAppointments();
+    if (!mounted) return;
+    setState(() {
+      _appointments = list;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final todayStr = DatabaseHelper.instance.formatDate(DateTime.now());
+
+    final upcoming = _appointments
+        .where((a) => a.date.compareTo(todayStr) >= 0)
+        .toList()
+      ..sort((a, b) {
+        final cmp = a.date.compareTo(b.date);
+        return cmp != 0 ? cmp : a.time.compareTo(b.time);
+      });
+
+    final past = _appointments
+        .where((a) => a.date.compareTo(todayStr) < 0)
+        .toList()
+      ..sort((a, b) {
+        final cmp = b.date.compareTo(a.date);
+        return cmp != 0 ? cmp : b.time.compareTo(a.time);
+      });
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('All Appointments'),
+        actions: [
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            onPressed: () async {
+              await widget.onAdd();
+              _load();
+            },
+            child: const Icon(
+              CupertinoIcons.add,
+              color: AppColors.info,
+              size: 24,
+            ),
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CupertinoActivityIndicator(radius: 13))
+          : _appointments.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      AppCard(
+                        child: EmptyStateView(
+                          icon: CupertinoIcons.calendar_badge_plus,
+                          accentColor: AppColors.info,
+                          title: 'No Appointments Yet',
+                          description:
+                              'Schedule doctor checkups, lab tests, and hospital visits to see them all in one place.',
+                          actionLabel: 'Schedule Appointment',
+                          onAction: () async {
+                            await widget.onAdd();
+                            _load();
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : CustomScrollView(
+                  physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
+                  slivers: [
+                    CupertinoSliverRefreshControl(onRefresh: _load),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate([
+                          if (upcoming.isNotEmpty)
+                            InsetGroupedSection(
+                              title: 'Upcoming (${upcoming.length})',
+                              dividerIndent: 62,
+                              children: upcoming
+                                  .map(
+                                    (appt) => widget.buildRow(
+                                      appt,
+                                      isDark,
+                                      () async {
+                                        await widget.onEdit(appt);
+                                        _load();
+                                      },
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          if (past.isNotEmpty)
+                            InsetGroupedSection(
+                              title: 'Past Visits (${past.length})',
+                              dividerIndent: 62,
+                              children: past
+                                  .map(
+                                    (appt) => widget.buildRow(
+                                      appt,
+                                      isDark,
+                                      () async {
+                                        await widget.onEdit(appt);
+                                        _load();
+                                      },
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                        ]),
+                      ),
+                    ),
+                  ],
+                ),
     );
   }
 }
