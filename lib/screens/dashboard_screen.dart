@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../db/database_helper.dart';
+import '../l10n/strings.dart';
 import '../models/medication.dart';
 import '../models/med_log.dart';
 import '../theme/app_theme.dart';
@@ -154,7 +155,7 @@ class DashboardScreenState extends State<DashboardScreen> {
           CupertinoSliverRefreshControl(onRefresh: refresh),
           SliverToBoxAdapter(
             child: IosLargeTitleBar(
-              title: 'Summary',
+              title: AppStrings.t('summary'),
               kicker: dateKicker,
               actions: [
                 IosNavIconButton(
@@ -165,14 +166,14 @@ class DashboardScreenState extends State<DashboardScreen> {
                 ),
                 IosNavIconButton(
                   icon: CupertinoIcons.add,
-                  tooltip: 'Add Medication',
+                  tooltip: AppStrings.t('add_medication'),
                   onPressed: _addMed,
                 ),
                 if (widget.onOpenSettings != null)
                   IosNavIconButton(
                     icon: CupertinoIcons.gear_solid,
                     color: AppColors.textSecondary(isDark),
-                    tooltip: 'Settings',
+                    tooltip: AppStrings.t('settings'),
                     onPressed: widget.onOpenSettings!,
                   ),
               ],
@@ -200,10 +201,9 @@ class DashboardScreenState extends State<DashboardScreen> {
                   AppCard(
                     child: EmptyStateView(
                       icon: CupertinoIcons.capsule_fill,
-                      title: 'No Medications Today',
-                      description:
-                          'Add your daily medications to track doses and receive timely reminders.',
-                      actionLabel: 'Add Medication',
+                      title: AppStrings.t('no_meds_today_title'),
+                      description: AppStrings.t('no_meds_today_desc'),
+                      actionLabel: AppStrings.t('add_medication'),
                       onAction: _addMed,
                     ),
                   ),
@@ -247,7 +247,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                         'all': Padding(
                           padding: const EdgeInsets.symmetric(vertical: 7),
                           child: Text(
-                            'All ($totalDoses)',
+                            '${AppStrings.t('filter_all')} ($totalDoses)',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: _filter == 'all'
@@ -260,7 +260,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                         'pending': Padding(
                           padding: const EdgeInsets.symmetric(vertical: 7),
                           child: Text(
-                            'Upcoming ($pendingDoses)',
+                            '${AppStrings.t('filter_upcoming')} ($pendingDoses)',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: _filter == 'pending'
@@ -273,7 +273,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                         'taken': Padding(
                           padding: const EdgeInsets.symmetric(vertical: 7),
                           child: Text(
-                            'Taken ($takenDoses)',
+                            '${AppStrings.t('filter_taken')} ($takenDoses)',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: _filter == 'taken'
@@ -316,8 +316,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                           const SizedBox(height: 10),
                           Text(
                             _filter == 'pending'
-                                ? 'All scheduled doses taken'
-                                : 'No doses taken yet today',
+                                ? AppStrings.t('all_scheduled_taken')
+                                : AppStrings.t('no_doses_taken_yet'),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -329,7 +329,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     )
                   else
                     InsetGroupedSection(
-                      title: 'Today’s Medications',
+                      title: AppStrings.t('todays_medications'),
                       margin: EdgeInsets.zero,
                       dividerIndent: 70,
                       children: filteredItems.map((item) {
@@ -375,7 +375,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(width: 6),
               Text(
-                'Medications',
+                AppStrings.t('medications'),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -385,15 +385,15 @@ class DashboardScreenState extends State<DashboardScreen> {
               ),
               const Spacer(),
               if (allDone)
-                const StatusBadge(
-                  label: 'All Done',
+                StatusBadge(
+                  label: AppStrings.t('all_done'),
                   icon: CupertinoIcons.checkmark_alt,
                   variant: BadgeVariant.success,
                   fontSize: 11,
                 )
               else if (total > 0)
                 Text(
-                  '$pct% today',
+                  '$pct% ${AppStrings.t('today')}',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -425,7 +425,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                       ),
                     ),
                     Text(
-                      'done',
+                      AppStrings.t('done'),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
@@ -454,7 +454,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                             ),
                           ),
                           TextSpan(
-                            text: ' / $total doses',
+                            text: ' / $total ${AppStrings.t('doses')}',
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w500,
@@ -468,7 +468,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     const SizedBox(height: 6),
                     if (total == 0)
                       Text(
-                        'No doses scheduled today',
+                        AppStrings.t('no_doses_scheduled'),
                         style: TextStyle(
                           fontSize: 14,
                           color: AppColors.textSecondary(isDark),
@@ -476,7 +476,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                       )
                     else if (allDone)
                       Text(
-                        'Great job! Every scheduled dose is logged.',
+                        AppStrings.t('all_doses_logged'),
                         style: TextStyle(
                           fontSize: 14,
                           color: AppColors.textSecondary(isDark),

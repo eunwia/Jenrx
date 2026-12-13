@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../l10n/strings.dart';
 import '../models/alarm_payload.dart';
 import '../services/app_settings.dart';
 import '../services/backup_service.dart';
@@ -87,7 +88,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings'),
+        title: Text(AppStrings.t('settings')),
       ),
       body: ListView(
         physics: const BouncingScrollPhysics(),
@@ -95,7 +96,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           // Section 1: Display & Appearance (iOS Settings style)
           InsetGroupedSection(
-            title: 'Display & Appearance',
+            title: AppStrings.t('display_appearance'),
             dividerIndent: 58,
             children: [
               Padding(
@@ -115,7 +116,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Dark Mode',
+                            AppStrings.t('dark_mode'),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w500,
@@ -123,7 +124,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                           Text(
-                            'True OLED black for night viewing',
+                            AppStrings.t('dark_mode_desc'),
                             style: TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary(isDark),
@@ -159,7 +160,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const SizedBox(width: 14),
                         Expanded(
                           child: Text(
-                            'Text Size',
+                            AppStrings.t('text_size'),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w500,
@@ -193,7 +194,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           AppTextSize.small: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 6),
                             child: Text(
-                              'Small',
+                              AppStrings.t('size_small'),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight:
@@ -207,7 +208,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           AppTextSize.medium: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 6),
                             child: Text(
-                              'Medium',
+                              AppStrings.t('size_medium'),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight:
@@ -221,7 +222,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           AppTextSize.large: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 6),
                             child: Text(
-                              'Large',
+                              AppStrings.t('size_large'),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight:
@@ -265,7 +266,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Preview: Take 1 Tablet with water',
+                              AppStrings.t('text_preview'),
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 13.5,
@@ -284,7 +285,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // Section 2: Medications & Alarms
           InsetGroupedSection(
-            title: 'Medications & Alarms',
+            title: AppStrings.t('medications_alarms'),
             dividerIndent: 58,
             children: [
               Material(
@@ -312,7 +313,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Manage Medications',
+                                AppStrings.t('manage_medications'),
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
@@ -320,7 +321,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                               ),
                               Text(
-                                'Edit schedules, dosages, or archive',
+                                AppStrings.t('manage_medications_desc'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary(isDark),
@@ -378,7 +379,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Preview Alarm Clock',
+                                AppStrings.t('preview_alarm'),
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
@@ -386,7 +387,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                               ),
                               Text(
-                                'Test full-screen ringtone & swipe-to-stop',
+                                AppStrings.t('preview_alarm_desc'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary(isDark),
@@ -441,7 +442,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Test Lock-Screen Alarm (5s)',
+                                AppStrings.t('test_lock_alarm'),
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
@@ -449,7 +450,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                               ),
                               Text(
-                                'Fires in 5 seconds to test wake & full-screen alert',
+                                AppStrings.t('test_lock_alarm_desc'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary(isDark),
@@ -473,7 +474,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // Section 3: Language
           InsetGroupedSection(
-            title: 'Language',
+            title: AppStrings.t('language'),
             dividerIndent: 16,
             children: AppLanguage.values.map((lang) {
               final isSelected = settings.language == lang;
@@ -522,7 +523,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // Section 4: Backup & Restore
           InsetGroupedSection(
-            title: 'Backup & Restore',
+            title: AppStrings.t('backup_restore'),
             dividerIndent: 58,
             children: [
               Material(
@@ -549,7 +550,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Export Backup',
+                                AppStrings.t('export_backup'),
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
@@ -557,7 +558,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                               ),
                               Text(
-                                'Save a copy of all records to Downloads or Drive',
+                                AppStrings.t('export_backup_desc'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary(isDark),
@@ -600,7 +601,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Restore from Backup',
+                                AppStrings.t('restore_backup'),
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
@@ -608,7 +609,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                               ),
                               Text(
-                                'Import a previously saved .db backup file',
+                                AppStrings.t('restore_backup_desc'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary(isDark),
@@ -632,7 +633,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // Section 5: About & Data Privacy
           InsetGroupedSection(
-            title: 'About & Privacy',
+            title: AppStrings.t('about_privacy'),
             dividerIndent: 58,
             children: [
               Padding(
@@ -652,7 +653,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '100% Offline & Private',
+                            AppStrings.t('offline_private'),
                             style: TextStyle(
                               fontSize: 15.5,
                               fontWeight: FontWeight.w600,
@@ -661,7 +662,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'All health records stay securely on your device',
+                            AppStrings.t('offline_private_desc'),
                             softWrap: true,
                             style: TextStyle(
                               fontSize: 12.5,
@@ -709,9 +710,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   String _sizeLabel(AppTextSize size) => switch (size) {
-        AppTextSize.small => 'Small',
-        AppTextSize.medium => 'Default',
-        AppTextSize.large => 'Large',
+        AppTextSize.small => AppStrings.t('size_small'),
+        AppTextSize.medium => AppStrings.t('size_default'),
+        AppTextSize.large => AppStrings.t('size_large'),
       };
 
   String _label(AppLanguage l) => switch (l) {

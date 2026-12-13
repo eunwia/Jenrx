@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../db/database_helper.dart';
+import '../l10n/strings.dart';
 import '../models/med_log.dart';
 import '../models/appointment.dart';
 import '../services/notification_service.dart';
@@ -667,21 +668,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
           CupertinoSliverRefreshControl(onRefresh: _refreshAll),
           SliverToBoxAdapter(
             child: IosLargeTitleBar(
-              title: 'Schedule',
+              title: AppStrings.t('schedule'),
               kicker: dateKicker,
               actions: [
                 if (_activeTab == 1)
                   IosNavIconButton(
                     icon: CupertinoIcons.add,
                     color: AppColors.info,
-                    tooltip: 'New Appointment',
+                    tooltip: AppStrings.t('schedule_appointment'),
                     onPressed: () => _openAppointmentForm(),
                   ),
                 if (widget.onOpenSettings != null)
                   IosNavIconButton(
                     icon: CupertinoIcons.gear_solid,
                     color: AppColors.textSecondary(isDark),
-                    tooltip: 'Settings',
+                    tooltip: AppStrings.t('settings'),
                     onPressed: widget.onOpenSettings!,
                   ),
               ],
@@ -704,7 +705,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       0: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 7),
                         child: Text(
-                          'Medications',
+                          AppStrings.t('medications'),
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: _activeTab == 0
@@ -717,7 +718,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       1: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 7),
                         child: Text(
-                          'Appointments',
+                          AppStrings.t('appointments'),
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: _activeTab == 1
@@ -798,7 +799,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Tap any date to inspect dose logs',
+                      AppStrings.t('tap_date_logs'),
                       style: TextStyle(
                         fontSize: 13,
                         color: AppColors.textSecondary(isDark),
@@ -809,12 +810,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       spacing: 12,
                       runSpacing: 4,
                       children: [
-                        _buildLegendItem(
-                            AppColors.success, '$perfectDays full', isDark),
-                        _buildLegendItem(
-                            AppColors.warning, '$partialDays partial', isDark),
-                        _buildLegendItem(
-                            AppColors.danger, '$missedDays missed', isDark),
+                        _buildLegendItem(AppColors.success,
+                            '$perfectDays ${AppStrings.t('legend_full')}', isDark),
+                        _buildLegendItem(AppColors.warning,
+                            '$partialDays ${AppStrings.t('legend_partial')}', isDark),
+                        _buildLegendItem(AppColors.danger,
+                            '$missedDays ${AppStrings.t('legend_missed')}', isDark),
                       ],
                     ),
                   ],
@@ -977,10 +978,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
           'Visits on ${DateFormat('MMM d, yyyy').format(_apptSelectedDay!)}';
     } else if (upcomingAppointments.isNotEmpty) {
       displayedAppointments = upcomingAppointments;
-      listTitle = 'Upcoming Visits';
+      listTitle = AppStrings.t('upcoming_visits');
     } else {
       displayedAppointments = _allAppointments;
-      listTitle = 'All Scheduled Visits';
+      listTitle = AppStrings.t('all_scheduled_visits');
     }
 
     return Column(
@@ -1006,8 +1007,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       children: [
                         Text(
                           upcomingCount > 0
-                              ? '$upcomingCount upcoming ${upcomingCount == 1 ? 'visit' : 'visits'}'
-                              : 'No upcoming visits',
+                              ? '$upcomingCount ${AppStrings.t('filter_upcoming').toLowerCase()}'
+                              : AppStrings.t('no_upcoming_visits'),
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
@@ -1017,7 +1018,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Doctor checkups, labs & clinic schedules',
+                          AppStrings.t('appointments_subtitle'),
                           style: TextStyle(
                             fontSize: 13,
                             color: AppColors.textSecondary(isDark),
@@ -1049,7 +1050,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'View All (${_allAppointments.length})',
+                            '${AppStrings.t('view_all')} (${_allAppointments.length})',
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -1068,18 +1069,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         horizontal: 16, vertical: 10),
                     minimumSize: const Size(36, 36),
                     onPressed: () => _openAppointmentForm(),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
+                        const Icon(
                           CupertinoIcons.add,
                           size: 16,
                           color: Colors.white,
                         ),
-                        SizedBox(width: 4),
+                        const SizedBox(width: 4),
                         Text(
-                          'Add',
-                          style: TextStyle(
+                          AppStrings.t('add'),
+                          style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                             color: Colors.white,
@@ -1203,14 +1204,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   icon: CupertinoIcons.calendar_badge_plus,
                   accentColor: AppColors.info,
                   title: selectedDayStr != null
-                      ? 'No Visits on This Date'
-                      : 'No Hospital Appointments',
+                      ? AppStrings.t('no_visits_date')
+                      : AppStrings.t('no_appointments_yet'),
                   description: selectedDayStr != null
-                      ? 'Show all upcoming visits or schedule one for this day.'
-                      : 'Keep all your hospital dates, lab tests, and doctor visits organized.',
+                      ? AppStrings.t('appointments_subtitle')
+                      : AppStrings.t('appointments_subtitle'),
                   actionLabel: selectedDayStr != null
-                      ? 'Show All Upcoming'
-                      : 'Schedule Appointment',
+                      ? AppStrings.t('show_all_upcoming')
+                      : AppStrings.t('schedule_appointment'),
                   onAction: selectedDayStr != null
                       ? () => setState(() => _apptSelectedDay = null)
                       : () => _openAppointmentForm(),
@@ -1226,7 +1227,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ? () => setState(() => _apptSelectedDay = null)
                   : _openAllAppointmentsView,
               child: Text(
-                selectedDayStr != null ? 'Show Upcoming' : 'View All',
+                selectedDayStr != null
+                    ? AppStrings.t('show_upcoming')
+                    : AppStrings.t('view_all'),
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -1453,7 +1456,7 @@ class _AllAppointmentsScreenState extends State<_AllAppointmentsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('All Appointments'),
+        title: Text(AppStrings.t('all_appointments')),
         actions: [
           CupertinoButton(
             padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -1505,7 +1508,8 @@ class _AllAppointmentsScreenState extends State<_AllAppointmentsScreen> {
                         delegate: SliverChildListDelegate([
                           if (upcoming.isNotEmpty)
                             InsetGroupedSection(
-                              title: 'Upcoming (${upcoming.length})',
+                              title:
+                                  '${AppStrings.t('filter_upcoming')} (${upcoming.length})',
                               dividerIndent: 62,
                               children: upcoming
                                   .map(
@@ -1522,7 +1526,8 @@ class _AllAppointmentsScreenState extends State<_AllAppointmentsScreen> {
                             ),
                           if (past.isNotEmpty)
                             InsetGroupedSection(
-                              title: 'Past Visits (${past.length})',
+                              title:
+                                  '${AppStrings.t('past_visits')} (${past.length})',
                               dividerIndent: 62,
                               children: past
                                   .map(

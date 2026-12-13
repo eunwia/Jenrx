@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../db/database_helper.dart';
+import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
 import '../utils/album_colors.dart';
 import '../widgets/app_card.dart';
@@ -105,7 +106,7 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
         builder: (modalContext, setSheetState) {
           final isDark = Theme.of(modalContext).brightness == Brightness.dark;
           return CustomBottomSheet(
-            title: 'New Record Album',
+            title: AppStrings.t('new_record_album'),
             subtitle: 'Organize prescriptions, lab tests & medical photos',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -163,9 +164,9 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
                     }
                     if (mounted) _load();
                   },
-                  child: const Text(
-                    'Create Album',
-                    style: TextStyle(
+                  child: Text(
+                    AppStrings.t('create_album'),
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
@@ -193,7 +194,7 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
         builder: (modalContext, setSheetState) {
           final isDark = Theme.of(modalContext).brightness == Brightness.dark;
           return CustomBottomSheet(
-            title: 'Edit Album',
+            title: AppStrings.t('edit_album'),
             subtitle: 'Update details or remove album',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -247,9 +248,9 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
                     }
                     if (mounted) _load();
                   },
-                  child: const Text(
-                    'Save Changes',
-                    style: TextStyle(
+                  child: Text(
+                    AppStrings.t('save_changes'),
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
@@ -276,9 +277,9 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
                       if (mounted) _load();
                     }
                   },
-                  child: const Text(
-                    'Delete Album',
-                    style: TextStyle(
+                  child: Text(
+                    AppStrings.t('delete_album'),
+                    style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: AppColors.danger,
@@ -448,20 +449,20 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
           CupertinoSliverRefreshControl(onRefresh: _load),
           SliverToBoxAdapter(
             child: IosLargeTitleBar(
-              title: 'Records',
+              title: AppStrings.t('records'),
               kicker: dateKicker,
               actions: [
                 IosNavIconButton(
                   icon: CupertinoIcons.add,
                   color: AppColors.teal,
-                  tooltip: 'New Album',
+                  tooltip: AppStrings.t('new_record_album'),
                   onPressed: _createAlbum,
                 ),
                 if (widget.onOpenSettings != null)
                   IosNavIconButton(
                     icon: CupertinoIcons.gear_solid,
                     color: AppColors.textSecondary(isDark),
-                    tooltip: 'Settings',
+                    tooltip: AppStrings.t('settings'),
                     onPressed: widget.onOpenSettings!,
                   ),
               ],
@@ -494,7 +495,7 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Prescriptions & Lab Results',
+                                AppStrings.t('prescriptions_labs'),
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
@@ -522,10 +523,9 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
                       child: EmptyStateView(
                         icon: CupertinoIcons.photo_on_rectangle,
                         accentColor: AppColors.teal,
-                        title: 'No Medical Albums Yet',
-                        description:
-                            'Keep photos of prescriptions, lab reports, and clinic notes organized offline.',
-                        actionLabel: 'Create New Album',
+                        title: AppStrings.t('no_albums_yet'),
+                        description: AppStrings.t('no_albums_desc'),
+                        actionLabel: AppStrings.t('create_new_album'),
                         onAction: _createAlbum,
                       ),
                     )

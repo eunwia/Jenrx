@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import '../db/database_helper.dart';
+import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
 import '../utils/album_colors.dart';
 import '../utils/med_icons.dart';
@@ -345,7 +346,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
         builder: (modalContext, setSheetState) {
           final isDark = Theme.of(modalContext).brightness == Brightness.dark;
           return CustomBottomSheet(
-            title: 'New Sub-Album',
+            title: AppStrings.t('new_sub_album'),
             subtitle: 'Inside "${widget.album['title']}"',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -408,9 +409,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                     }
                     if (mounted) _load();
                   },
-                  child: const Text(
-                    'Create Album',
-                    style: TextStyle(
+                  child: Text(
+                    AppStrings.t('create_album'),
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
@@ -636,7 +637,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 15),
                 onPressed: () => Navigator.pop(sheetCtx, ctrl.text.trim()),
                 child: Text(
-                  initialLabel == null ? 'Save Photo' : 'Save Label',
+                  initialLabel == null
+                      ? AppStrings.t('save_photo')
+                      : AppStrings.t('save_label'),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -1009,9 +1012,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
             ? CupertinoButton(
                 padding: const EdgeInsets.only(left: 12),
                 onPressed: _exitSelectionMode,
-                child: const Text(
-                  'Cancel',
-                  style: TextStyle(
+                child: Text(
+                  AppStrings.t('cancel'),
+                  style: const TextStyle(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w500,
                     color: AppColors.teal,
@@ -1019,12 +1022,12 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                 ),
               )
             : null,
-        leadingWidth: _selectionMode ? 76 : null,
+        leadingWidth: _selectionMode ? 90 : null,
         title: _selectionMode
             ? Text(
                 _selectedIds.isEmpty
-                    ? 'Select Photos'
-                    : '${_selectedIds.length} Selected',
+                    ? AppStrings.t('select_photos')
+                    : '${_selectedIds.length} ${AppStrings.t('selected_count')}',
                 style: const TextStyle(
                   fontSize: 16.5,
                   fontWeight: FontWeight.w600,
@@ -1055,8 +1058,8 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                   onPressed: _toggleSelectAll,
                   child: Text(
                     _selectedIds.length == _items.length
-                        ? 'Deselect All'
-                        : 'Select All',
+                        ? AppStrings.t('deselect_all')
+                        : AppStrings.t('select_all'),
                     style: const TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
@@ -1070,9 +1073,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                   CupertinoButton(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     onPressed: () => _enterSelectionMode(),
-                    child: const Text(
-                      'Select',
-                      style: TextStyle(
+                    child: Text(
+                      AppStrings.t('select'),
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                         color: AppColors.teal,
@@ -1126,18 +1129,18 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                           onPressed: _selectedIds.isEmpty
                               ? null
                               : _moveSelectedPhotos,
-                          child: const Row(
+                          child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
+                              const Icon(
                                 CupertinoIcons.folder,
                                 size: 18,
                                 color: Colors.white,
                               ),
-                              SizedBox(width: 7),
+                              const SizedBox(width: 7),
                               Text(
-                                'Move to Album',
-                                style: TextStyle(
+                                AppStrings.t('move_to_album'),
+                                style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
                                   color: Colors.white,
@@ -1187,27 +1190,26 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                             EmptyStateView(
                               icon: CupertinoIcons.camera_fill,
                               accentColor: AppColors.teal,
-                              title: 'This Album Is Empty',
-                              description:
-                                  'Add photos of prescriptions or lab reports, or create a sub-album to organize them further.',
-                              actionLabel: 'Add First Photo',
+                              title: AppStrings.t('album_empty_title'),
+                              description: AppStrings.t('album_empty_desc'),
+                              actionLabel: AppStrings.t('add_first_photo'),
                               onAction: _addPhoto,
                             ),
                             CupertinoButton(
                               padding: const EdgeInsets.only(bottom: 8),
                               onPressed: _createSubAlbum,
-                              child: const Row(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
+                                  const Icon(
                                     CupertinoIcons.folder_badge_plus,
                                     size: 18,
                                     color: AppColors.teal,
                                   ),
-                                  SizedBox(width: 6),
+                                  const SizedBox(width: 6),
                                   Text(
-                                    'Create Sub-Album',
-                                    style: TextStyle(
+                                    AppStrings.t('create_sub_album'),
+                                    style: const TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.teal,
@@ -1234,9 +1236,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                         delegate: SliverChildListDelegate([
                           if (_subAlbums.isNotEmpty) ...[
                             _buildSectionHeader(
-                              'Albums',
+                              AppStrings.t('albums_section'),
                               isDark,
-                              actionLabel: '+ New Album',
+                              actionLabel: '+ ${AppStrings.t('new_record_album')}',
                               onAction: _createSubAlbum,
                             ),
                             GridView.builder(
@@ -1258,9 +1260,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                           if (_items.isNotEmpty) ...[
                             if (_subAlbums.isNotEmpty)
                               _buildSectionHeader(
-                                'Photos',
+                                AppStrings.t('photos_section'),
                                 isDark,
-                                actionLabel: '+ Add Photo',
+                                actionLabel: '+ ${AppStrings.t('add')}',
                                 onAction: _addPhoto,
                               ),
                             GridView.builder(
@@ -1334,7 +1336,7 @@ class _PhotoGalleryViewerState extends State<_PhotoGalleryViewer> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) => CustomBottomSheet(
-        title: 'Photo Label',
+        title: AppStrings.t('photo_label'),
         subtitle: 'Add or edit the description for this photo',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1356,9 +1358,9 @@ class _PhotoGalleryViewerState extends State<_PhotoGalleryViewer> {
               borderRadius: BorderRadius.circular(14),
               padding: const EdgeInsets.symmetric(vertical: 15),
               onPressed: () => Navigator.pop(sheetCtx, ctrl.text.trim()),
-              child: const Text(
-                'Save Label',
-                style: TextStyle(
+              child: Text(
+                AppStrings.t('save_label'),
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                   color: Colors.white,
@@ -1530,7 +1532,7 @@ class _PhotoGalleryViewerState extends State<_PhotoGalleryViewer> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          hasLabel ? currentLabel : 'Tap to add a label...',
+                          hasLabel ? currentLabel : AppStrings.t('tap_add_label'),
                           style: TextStyle(
                             color: hasLabel
                                 ? Colors.white

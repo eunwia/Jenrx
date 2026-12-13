@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../db/database_helper.dart';
+import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
 import '../utils/med_icons.dart';
 import '../widgets/app_card.dart';
@@ -43,6 +44,12 @@ class _BpScreenState extends State<BpScreen> {
     return 'Normal';
   }
 
+  String _categoryLabel(String cat) => switch (cat) {
+        'High' => AppStrings.t('bp_high'),
+        'Elevated' => AppStrings.t('bp_elevated'),
+        _ => AppStrings.t('bp_normal'),
+      };
+
   BadgeVariant _catVariant(String cat) => switch (cat) {
         'High' => BadgeVariant.danger,
         'Elevated' => BadgeVariant.warning,
@@ -66,8 +73,8 @@ class _BpScreenState extends State<BpScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (bottomSheetContext) => CustomBottomSheet(
-        title: 'Log Blood Pressure',
-        subtitle: 'Enter your latest systolic & diastolic values',
+        title: AppStrings.t('log_blood_pressure'),
+        subtitle: AppStrings.t('bp_enter_values'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -162,9 +169,9 @@ class _BpScreenState extends State<BpScreen> {
                 }
                 if (mounted) _load();
               },
-              child: const Text(
-                'Save Reading',
-                style: TextStyle(
+              child: Text(
+                AppStrings.t('save_reading'),
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                   color: Colors.white,
@@ -188,7 +195,7 @@ class _BpScreenState extends State<BpScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (bottomSheetContext) => CustomBottomSheet(
-        title: 'Edit Reading',
+        title: AppStrings.t('edit_reading'),
         subtitle:
             '${formatDateReadable(row['log_date'])} · ${formatTime12(row['log_time'])}',
         child: Column(
@@ -336,20 +343,20 @@ class _BpScreenState extends State<BpScreen> {
           CupertinoSliverRefreshControl(onRefresh: _load),
           SliverToBoxAdapter(
             child: IosLargeTitleBar(
-              title: 'Vitals',
+              title: AppStrings.t('vitals'),
               kicker: dateKicker,
               actions: [
                 IosNavIconButton(
                   icon: CupertinoIcons.add,
                   color: AppColors.healthPink,
-                  tooltip: 'Log Blood Pressure',
+                  tooltip: AppStrings.t('log_blood_pressure'),
                   onPressed: _addReading,
                 ),
                 if (widget.onOpenSettings != null)
                   IosNavIconButton(
                     icon: CupertinoIcons.gear_solid,
                     color: AppColors.textSecondary(isDark),
-                    tooltip: 'Settings',
+                    tooltip: AppStrings.t('settings'),
                     onPressed: widget.onOpenSettings!,
                   ),
               ],
@@ -372,16 +379,15 @@ class _BpScreenState extends State<BpScreen> {
                       child: EmptyStateView(
                         icon: CupertinoIcons.heart_fill,
                         accentColor: AppColors.healthPink,
-                        title: 'No BP Readings Yet',
-                        description:
-                            'Log your systolic, diastolic, and pulse readings to monitor heart health over time.',
-                        actionLabel: 'Log First Reading',
+                        title: AppStrings.t('no_bp_yet'),
+                        description: AppStrings.t('no_bp_desc'),
+                        actionLabel: AppStrings.t('log_first_reading'),
                         onAction: _addReading,
                       ),
                     )
                   else
                     InsetGroupedSection(
-                      title: 'Recent Readings (${_logs.length})',
+                      title: '${AppStrings.t('recent_readings')} (${_logs.length})',
                       margin: EdgeInsets.zero,
                       dividerIndent: 62,
                       children:
@@ -413,9 +419,9 @@ class _BpScreenState extends State<BpScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Blood Pressure',
-                    style: TextStyle(
+                  Text(
+                    AppStrings.t('blood_pressure'),
+                    style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: AppColors.healthPink,
@@ -423,7 +429,7 @@ class _BpScreenState extends State<BpScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Tap + to record your latest measurement.',
+                    AppStrings.t('tap_plus_bp'),
                     style: TextStyle(
                       fontSize: 14,
                       color: AppColors.textSecondary(isDark),
@@ -457,9 +463,9 @@ class _BpScreenState extends State<BpScreen> {
                 color: AppColors.healthPink,
               ),
               const SizedBox(width: 6),
-              const Text(
-                'Blood Pressure',
-                style: TextStyle(
+              Text(
+                AppStrings.t('blood_pressure'),
+                style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                   letterSpacing: -0.3,
@@ -468,7 +474,7 @@ class _BpScreenState extends State<BpScreen> {
               ),
               const Spacer(),
               StatusBadge(
-                label: cat,
+                label: _categoryLabel(cat),
                 variant: _catVariant(cat),
                 fontSize: 11.5,
               ),

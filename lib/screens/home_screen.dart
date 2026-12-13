@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../l10n/strings.dart';
+import '../services/app_settings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ios_components.dart';
 import 'dashboard_screen.dart';
@@ -41,77 +43,82 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final screens = [
-      DashboardScreen(
-        key: _dashboardKey,
-        onAddMedication: _openAddMedication,
-        onOpenKit: _openKit,
-        onOpenSettings: _openSettings,
-      ),
-      CalendarScreen(
-        onOpenKit: _openKit,
-        onOpenSettings: _openSettings,
-      ),
-      BpScreen(
-        onOpenSettings: _openSettings,
-      ),
-      AlbumListScreen(
-        onOpenSettings: _openSettings,
-      ),
-    ];
+        final screens = [
+          DashboardScreen(
+            key: _dashboardKey,
+            onAddMedication: _openAddMedication,
+            onOpenKit: _openKit,
+            onOpenSettings: _openSettings,
+          ),
+          CalendarScreen(
+            onOpenKit: _openKit,
+            onOpenSettings: _openSettings,
+          ),
+          BpScreen(
+            onOpenSettings: _openSettings,
+          ),
+          AlbumListScreen(
+            onOpenSettings: _openSettings,
+          ),
+        ];
 
-    return Scaffold(
-      backgroundColor: AppColors.bg(isDark),
-      extendBody: true,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: screens,
-      ),
-      bottomNavigationBar: IosFrostedTabBar(
-        currentIndex: _currentIndex,
-        centerActionTooltip: 'Add Medication',
-        onCenterAction: () {
-          HapticFeedback.lightImpact();
-          _openAddMedication();
-        },
-        onTap: (index) {
-          if (index != _currentIndex) {
-            HapticFeedback.selectionClick();
-            setState(() => _currentIndex = index);
-            if (index == 0) {
-              _dashboardKey.currentState?.refresh();
-            }
-          }
-        },
-        items: [
-          IosTabItem(
-            icon: CupertinoIcons.heart,
-            activeIcon: CupertinoIcons.heart_fill,
-            label: 'Summary',
-            activeColor: isDark ? AppColors.primaryDark : AppColors.primary,
+        return Scaffold(
+          backgroundColor: AppColors.bg(isDark),
+          extendBody: true,
+          body: IndexedStack(
+            index: _currentIndex,
+            children: screens,
           ),
-          const IosTabItem(
-            icon: CupertinoIcons.calendar,
-            activeIcon: CupertinoIcons.calendar_today,
-            label: 'Schedule',
-            activeColor: AppColors.info,
+          bottomNavigationBar: IosFrostedTabBar(
+            currentIndex: _currentIndex,
+            centerActionTooltip: AppStrings.t('add_medication'),
+            onCenterAction: () {
+              HapticFeedback.lightImpact();
+              _openAddMedication();
+            },
+            onTap: (index) {
+              if (index != _currentIndex) {
+                HapticFeedback.selectionClick();
+                setState(() => _currentIndex = index);
+                if (index == 0) {
+                  _dashboardKey.currentState?.refresh();
+                }
+              }
+            },
+            items: [
+              IosTabItem(
+                icon: CupertinoIcons.heart,
+                activeIcon: CupertinoIcons.heart_fill,
+                label: AppStrings.t('summary'),
+                activeColor: isDark ? AppColors.primaryDark : AppColors.primary,
+              ),
+              IosTabItem(
+                icon: CupertinoIcons.calendar,
+                activeIcon: CupertinoIcons.calendar_today,
+                label: AppStrings.t('schedule'),
+                activeColor: AppColors.info,
+              ),
+              IosTabItem(
+                icon: CupertinoIcons.waveform_path_ecg,
+                activeIcon: CupertinoIcons.waveform_path_ecg,
+                label: AppStrings.t('vitals'),
+                activeColor: AppColors.healthPink,
+              ),
+              IosTabItem(
+                icon: CupertinoIcons.folder,
+                activeIcon: CupertinoIcons.folder_fill,
+                label: AppStrings.t('records'),
+                activeColor: AppColors.teal,
+              ),
+            ],
           ),
-          const IosTabItem(
-            icon: CupertinoIcons.waveform_path_ecg,
-            activeIcon: CupertinoIcons.waveform_path_ecg,
-            label: 'Vitals',
-            activeColor: AppColors.healthPink,
-          ),
-          const IosTabItem(
-            icon: CupertinoIcons.folder,
-            activeIcon: CupertinoIcons.folder_fill,
-            label: 'Records',
-            activeColor: AppColors.teal,
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
