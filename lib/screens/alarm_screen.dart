@@ -32,6 +32,8 @@ class _AlarmScreenState extends State<AlarmScreen>
   DateTime _now = DateTime.now();
 
   double _dragProgress = 0.0;
+  double _thumbGrabOffset = 29.0;
+  bool _isDragging = false;
   bool _dismissing = false;
 
   @override
@@ -386,79 +388,123 @@ class _AlarmScreenState extends State<AlarmScreen>
         final maxTravel =
             (constraints.maxWidth - thumbSize - (padding * 2)).clamp(1.0, 1000.0);
         final thumbLeft = padding + (_dragProgress * maxTravel);
+        final readyToTrigger = _dragProgress >= 0.72;
 
-        return Container(
-          height: trackHeight,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.13),
-            borderRadius: BorderRadius.circular(100),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.14),
-              width: 1,
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragStart: (details) {
+            if (_dismissing) return;
+            _isDragging = true;
+            _thumbGrabOffset =
+                (details.localPosition.dx - thumbLeft).clamp(0.0, thumbSize);
+          },
+          onHorizontalDragUpdate: (details) {
+            if (_dismissing || !_isDragging) return;
+            final nextLeft = (details.localPosition.dx - _thumbGrabOffset)
+                .clamp(padding, padding + maxTravel);
+            final nextProgress = ((nextLeft - padding) / maxTravel).clamp(0.0, 1.0);
+            setState(() => _dragProgress = nextProgress);
+            if (nextProgress >= 0.96) {
+              _isDragging = false;
+              HapticFeedback.mediumImpact();
+              _stopAlarm(markTaken: isMedication);
+            }
+          },
+          onHorizontalDragEnd: (_) {
+            if (_dismissing || !_isDragging) return;
+            _isDragging = false;
+            if (_dragProgress >= 0.72) {
+              HapticFeedback.mediumImpact();
+              setState(() => _dragProgress = 1.0);
+              _stopAlarm(markTaken: isMedication);
+            } else {
+              HapticFeedback.lightImpact();
+              setState(() => _dragProgress = 0.0);
+            }
+          },
+          onHorizontalDragCancel: () {
+            if (_dismissing) return;
+            _isDragging = false;
+            setState(() => _dragProgress = 0.0);
+          },
+          child: Container(
+            height: trackHeight,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.13),
+              borderRadius: BorderRadius.circular(100),
+              border: Border.all(
+                color: readyToTrigger
+                    ? AppColors.success.withValues(alpha: 0.6)
+                    : Colors.white.withValues(alpha: 0.14),
+                width: 1,
+              ),
             ),
-          ),
-          child: Stack(
-            alignment: Alignment.centerLeft,
-            children: [
-              // Animated shimmer label
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 36),
-                  child: Opacity(
-                    opacity: (1.0 - (_dragProgress * 1.4)).clamp(0.0, 1.0),
-                    child: AnimatedBuilder(
-                      animation: _shimmerCtrl,
-                      builder: (context, child) {
-                        return ShaderMask(
-                          shaderCallback: (bounds) {
-                            final slide = (_shimmerCtrl.value * 2.0) - 0.5;
-                            return LinearGradient(
-                              begin: Alignment(-1.0 + slide * 2, 0),
-                              end: Alignment(0.2 + slide * 2, 0),
-                              colors: [
-                                Colors.white.withValues(alpha: 0.45),
-                                Colors.white,
-                                Colors.white.withValues(alpha: 0.45),
-                              ],
-                            ).createShader(bounds);
-                          },
-                          child: child,
-                        );
-                      },
-                      child: Text(
-                        isMedication ? 'slide to take & stop' : 'slide to stop',
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: -0.2,
-                          color: Colors.white,
+            child: Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                // Subtle progress fill behind the thumb
+                if (_dragProgress > 0.01)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: (thumbLeft + thumbSize + padding)
+                        .clamp(trackHeight, constraints.maxWidth),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: (readyToTrigger ? AppColors.success : accent)
+                            .withValues(alpha: 0.28),
+                        borderRadius: BorderRadius.circular(100),
+                      ),
+                    ),
+                  ),
+
+                // Animated shimmer label
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 36),
+                    child: Opacity(
+                      opacity: (1.0 - (_dragProgress * 1.4)).clamp(0.0, 1.0),
+                      child: AnimatedBuilder(
+                        animation: _shimmerCtrl,
+                        builder: (context, child) {
+                          return ShaderMask(
+                            shaderCallback: (bounds) {
+                              final slide = (_shimmerCtrl.value * 2.0) - 0.5;
+                              return LinearGradient(
+                                begin: Alignment(-1.0 + slide * 2, 0),
+                                end: Alignment(0.2 + slide * 2, 0),
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.45),
+                                  Colors.white,
+                                  Colors.white.withValues(alpha: 0.45),
+                                ],
+                              ).createShader(bounds);
+                            },
+                            child: child,
+                          );
+                        },
+                        child: Text(
+                          isMedication ? 'slide to take & stop' : 'slide to stop',
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w500,
+                            letterSpacing: -0.2,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
 
-              // Draggable circular thumb
-              Positioned(
-                left: thumbLeft,
-                child: GestureDetector(
-                  onHorizontalDragUpdate: (details) {
-                    setState(() {
-                      _dragProgress =
-                          ((thumbLeft - padding + details.delta.dx) / maxTravel)
-                              .clamp(0.0, 1.0);
-                    });
-                  },
-                  onHorizontalDragEnd: (_) {
-                    if (_dragProgress >= 0.80) {
-                      setState(() => _dragProgress = 1.0);
-                      _stopAlarm(markTaken: isMedication);
-                    } else {
-                      HapticFeedback.lightImpact();
-                      setState(() => _dragProgress = 0.0);
-                    }
-                  },
+                // Draggable circular thumb (smooth snap-back when not dragging)
+                AnimatedPositioned(
+                  duration: _isDragging
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  left: thumbLeft,
                   child: Container(
                     width: thumbSize,
                     height: thumbSize,
@@ -474,18 +520,18 @@ class _AlarmScreenState extends State<AlarmScreen>
                       ],
                     ),
                     child: Icon(
-                      _dragProgress >= 0.80
+                      readyToTrigger
                           ? CupertinoIcons.checkmark_alt
                           : CupertinoIcons.chevron_right_2,
-                      color: _dragProgress >= 0.80
+                      color: readyToTrigger
                           ? AppColors.success
                           : const Color(0xFF1C1C1E),
                       size: 24,
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
