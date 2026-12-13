@@ -352,8 +352,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final locationCtrl = TextEditingController(text: existing?.location ?? '');
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
 
-    String selectedDate =
-        existing?.date ?? DatabaseHelper.instance.formatDate(DateTime.now());
+    String selectedDate = existing?.date ??
+        DatabaseHelper.instance.formatDate(_apptSelectedDay ?? DateTime.now());
     String selectedTime = existing?.time ?? '09:00';
     int reminderMinutes = existing?.reminderMinutes ?? 60;
 
