@@ -1,6 +1,8 @@
 package com.example.med_tracker
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -14,12 +16,23 @@ import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.example.med_tracker/alarm_audio"
+    private val backupChannelName = "com.example.med_tracker/backup"
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private var audioFocusRequest: AudioFocusRequest? = null
+
+    private var pendingBackupResult: MethodChannel.Result? = null
+    private var pendingExportSourcePath: String? = null
+    private var pendingImportDestPath: String? = null
+
+    companion object {
+        private const val REQ_EXPORT_BACKUP = 4101
+        private const val REQ_IMPORT_BACKUP = 4102
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -49,6 +62,115 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, backupChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "exportDatabase" -> {
+                        val sourcePath = call.argument<String>("sourcePath")
+                        val suggestedName = call.argument<String>("suggestedName")
+                            ?: "jcares_backup.db"
+                        if (sourcePath.isNullOrEmpty()) {
+                            result.error("INVALID_ARGS", "Missing sourcePath", null)
+                            return@setMethodCallHandler
+                        }
+                        if (pendingBackupResult != null) {
+                            result.error("BUSY", "Another backup operation is in progress", null)
+                            return@setMethodCallHandler
+                        }
+                        pendingBackupResult = result
+                        pendingExportSourcePath = sourcePath
+                        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/octet-stream"
+                            putExtra(Intent.EXTRA_TITLE, suggestedName)
+                        }
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, REQ_EXPORT_BACKUP)
+                    }
+                    "importDatabase" -> {
+                        val destPath = call.argument<String>("destPath")
+                        if (destPath.isNullOrEmpty()) {
+                            result.error("INVALID_ARGS", "Missing destPath", null)
+                            return@setMethodCallHandler
+                        }
+                        if (pendingBackupResult != null) {
+                            result.error("BUSY", "Another backup operation is in progress", null)
+                            return@setMethodCallHandler
+                        }
+                        pendingBackupResult = result
+                        pendingImportDestPath = destPath
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                        }
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, REQ_IMPORT_BACKUP)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQ_EXPORT_BACKUP || requestCode == REQ_IMPORT_BACKUP) {
+            val result = pendingBackupResult
+            pendingBackupResult = null
+
+            if (resultCode != Activity.RESULT_OK || data?.data == null) {
+                pendingExportSourcePath = null
+                pendingImportDestPath = null
+                result?.success(false)
+                return
+            }
+
+            val uri = data.data!!
+            try {
+                if (requestCode == REQ_EXPORT_BACKUP) {
+                    val srcPath = pendingExportSourcePath
+                    pendingExportSourcePath = null
+                    val srcFile = if (srcPath != null) File(srcPath) else null
+                    if (srcFile == null || !srcFile.exists()) {
+                        result?.error("NOT_FOUND", "Database snapshot not found", null)
+                        return
+                    }
+                    contentResolver.openOutputStream(uri)?.use { outStream ->
+                        srcFile.inputStream().use { inStream ->
+                            inStream.copyTo(outStream)
+                        }
+                        outStream.flush()
+                    } ?: run {
+                        result?.error("OPEN_FAILED", "Could not open destination file", null)
+                        return
+                    }
+                    result?.success(true)
+                } else {
+                    val dstPath = pendingImportDestPath
+                    pendingImportDestPath = null
+                    if (dstPath == null) {
+                        result?.error("INVALID_STATE", "Missing destination path", null)
+                        return
+                    }
+                    val dstFile = File(dstPath)
+                    dstFile.parentFile?.mkdirs()
+                    contentResolver.openInputStream(uri)?.use { inStream ->
+                        dstFile.outputStream().use { outStream ->
+                            inStream.copyTo(outStream)
+                            outStream.flush()
+                        }
+                    } ?: run {
+                        result?.error("OPEN_FAILED", "Could not read selected file", null)
+                        return
+                    }
+                    result?.success(true)
+                }
+            } catch (e: Exception) {
+                result?.error("IO_ERROR", e.message ?: "Backup I/O failed", null)
+            }
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     private fun startAlarmSoundAndVibration() {

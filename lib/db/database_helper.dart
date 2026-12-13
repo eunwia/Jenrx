@@ -16,8 +16,19 @@ class DatabaseHelper {
     return _database!;
   }
 
+  Future<String> getDatabaseFilePath() async {
+    return join(await getDatabasesPath(), 'med_tracker.db');
+  }
+
+  Future<void> closeDatabase() async {
+    if (_database != null) {
+      await _database!.close();
+      _database = null;
+    }
+  }
+
   Future<Database> _initDatabase() async {
-    String path = join(await getDatabasesPath(), 'med_tracker.db');
+    String path = await getDatabaseFilePath();
     return await openDatabase(
       path,
       version: 11,

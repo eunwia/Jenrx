@@ -254,6 +254,12 @@ class NotificationService {
     }
   }
 
+  /// Cancels and reschedules all medication and appointment alarms (e.g., after backup restore).
+  static Future<void> rescheduleAll() async {
+    _firedTodayKeys.clear();
+    await _rescheduleAll();
+  }
+
   static Future<void> _rescheduleAll() async {
     try {
       await _plugin.cancelAll();

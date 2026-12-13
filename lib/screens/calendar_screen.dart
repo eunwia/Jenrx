@@ -830,6 +830,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             firstDay: DateTime(2024, 1, 1),
             lastDay: DateTime(2030, 12, 31),
             focusedDay: _focusedDay,
+            availableGestures: AvailableGestures.horizontalSwipe,
             selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
             headerStyle: HeaderStyle(
               formatButtonVisible: false,
@@ -1014,6 +1015,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             firstDay: DateTime(2024, 1, 1),
             lastDay: DateTime(2030, 12, 31),
             focusedDay: _apptFocusedDay,
+            availableGestures: AvailableGestures.horizontalSwipe,
             selectedDayPredicate: (day) => isSameDay(_apptSelectedDay, day),
             headerStyle: HeaderStyle(
               formatButtonVisible: false,

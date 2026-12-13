@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/alarm_payload.dart';
 import '../services/app_settings.dart';
+import '../services/backup_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
@@ -18,6 +19,67 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final settings = AppSettings.instance;
+  bool _backupBusy = false;
+
+  Future<void> _handleExportBackup() async {
+    if (_backupBusy) return;
+    setState(() => _backupBusy = true);
+    try {
+      final result = await BackupService.exportBackup();
+      if (!mounted || result.cancelled) return;
+      _showFeedback(result.message, isError: !result.success);
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  Future<void> _handleImportBackup() async {
+    if (_backupBusy) return;
+    final confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: const Text('Restore from Backup?'),
+        content: const Padding(
+          padding: EdgeInsets.only(top: 6),
+          child: Text(
+            'This will replace your current medications, logs, blood pressure records, stock, and appointments with the selected backup file.\n\nTip: Export a backup first if you want to keep your current data.',
+          ),
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Choose File'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _backupBusy = true);
+    try {
+      final result = await BackupService.importBackup();
+      if (!mounted || result.cancelled) return;
+      _showFeedback(result.message, isError: !result.success);
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  void _showFeedback(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? AppColors.danger : null,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -458,7 +520,117 @@ class _SettingsScreenState extends State<SettingsScreen> {
             }).toList(),
           ),
 
-          // Section 4: About & Data Privacy
+          // Section 4: Backup & Restore
+          InsetGroupedSection(
+            title: 'Backup & Restore',
+            dividerIndent: 58,
+            children: [
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  splashFactory: NoSplash.splashFactory,
+                  onTap: _backupBusy ? null : _handleExportBackup,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        const IosIconBadge(
+                          icon: CupertinoIcons.cloud_upload_fill,
+                          color: AppColors.primary,
+                          size: 30,
+                          iconSize: 16,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Export Backup',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textPrimary(isDark),
+                                ),
+                              ),
+                              Text(
+                                'Save a copy of all records to Downloads or Drive',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary(isDark),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          CupertinoIcons.chevron_forward,
+                          size: 16,
+                          color: AppColors.textTertiary(isDark),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  splashFactory: NoSplash.splashFactory,
+                  onTap: _backupBusy ? null : _handleImportBackup,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        const IosIconBadge(
+                          icon: CupertinoIcons.cloud_download_fill,
+                          color: AppColors.success,
+                          size: 30,
+                          iconSize: 16,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Restore from Backup',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textPrimary(isDark),
+                                ),
+                              ),
+                              Text(
+                                'Import a previously saved .db backup file',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary(isDark),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          CupertinoIcons.chevron_forward,
+                          size: 16,
+                          color: AppColors.textTertiary(isDark),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // Section 5: About & Data Privacy
           InsetGroupedSection(
             title: 'About & Privacy',
             dividerIndent: 58,
@@ -520,7 +692,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'v1.0.0+1',
+                      'v1.0.1+2',
                       style: TextStyle(
                         fontSize: 14,
                         color: AppColors.textTertiary(isDark),
