@@ -22,6 +22,7 @@ class AlbumListScreen extends StatefulWidget {
 class _AlbumListScreenState extends State<AlbumListScreen> {
   List<Map<String, dynamic>> _albums = [];
   Map<int, Map<String, dynamic>> _summaries = {};
+  int _totalPhotos = 0;
   bool _loading = true;
 
   @override
@@ -32,18 +33,30 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
 
   Future<void> _load() async {
     final db = DatabaseHelper.instance;
-    final albums = await db.getAlbums();
-    final summaries = await db.getAlbumSummaries();
+    final results = await Future.wait([
+      db.getAlbums(),
+      db.getAlbumSummaries(),
+      db.getTotalPhotoCount(),
+    ]);
     if (!mounted) return;
     setState(() {
-      _albums = albums;
-      _summaries = summaries;
+      _albums = results[0] as List<Map<String, dynamic>>;
+      _summaries = results[1] as Map<int, Map<String, dynamic>>;
+      _totalPhotos = results[2] as int;
       _loading = false;
     });
   }
 
-  int get _totalPhotos =>
-      _summaries.values.fold(0, (sum, s) => sum + (s['count'] as int));
+  String _albumCountLabel(int subCount, int photoCount) {
+    final parts = <String>[];
+    if (subCount > 0) {
+      parts.add('$subCount album${subCount == 1 ? '' : 's'}');
+    }
+    if (photoCount > 0) {
+      parts.add('$photoCount photo${photoCount == 1 ? '' : 's'}');
+    }
+    return parts.isEmpty ? 'No photos' : parts.join(' · ');
+  }
 
   Widget _colorPicker(
       String selected, void Function(String) onPick, StateSetter setSheetState,
@@ -251,7 +264,7 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
                       context: bottomSheetContext,
                       title: 'Delete Album?',
                       message:
-                          'This will remove the album and all stored photos inside it.',
+                          'This will remove the album, any sub-albums, and all stored photos inside it.',
                       confirmLabel: 'Delete',
                     );
                     if (confirm) {
@@ -284,6 +297,8 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
     final color = colorFromHex(album['color'] ?? '30B0C7');
     final summary = _summaries[album['id'] as int];
     final count = (summary?['count'] as int?) ?? 0;
+    final subCount = (summary?['subCount'] as int?) ?? 0;
+    final totalItems = count + subCount;
     final cover = summary?['cover'] as String?;
     final desc = album['description'] as String?;
 
@@ -334,7 +349,7 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
                         ),
                         const SizedBox(width: 5),
                         Text(
-                          '$count',
+                          '$totalItems',
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -388,9 +403,7 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
                 Text(
                   desc != null && desc.isNotEmpty
                       ? desc
-                      : (count == 0
-                          ? 'No photos'
-                          : '$count photo${count == 1 ? '' : 's'}'),
+                      : _albumCountLabel(subCount, count),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

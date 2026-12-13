@@ -31,7 +31,7 @@ class DatabaseHelper {
     String path = await getDatabaseFilePath();
     return await openDatabase(
       path,
-      version: 11,
+      version: 12,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -81,7 +81,8 @@ class DatabaseHelper {
         title TEXT NOT NULL,
         description TEXT,
         date_created TEXT NOT NULL,
-        color TEXT NOT NULL DEFAULT '1565F5'
+        color TEXT NOT NULL DEFAULT '1565F5',
+        parent_id INTEGER
       )
     ''');
 
@@ -194,6 +195,9 @@ class DatabaseHelper {
           reminder_minutes INTEGER DEFAULT 60
         )
       ''');
+    }
+    if (oldVersion < 12) {
+      await db.execute("ALTER TABLE albums ADD COLUMN parent_id INTEGER");
     }
   }
 
@@ -353,28 +357,84 @@ class DatabaseHelper {
 
   // --- Albums (Prescriptions / Lab Results) ---
 
-  Future<int> insertAlbum(String title, String? desc, String date, String color) async {
+  Future<int> insertAlbum(
+    String title,
+    String? desc,
+    String date,
+    String color, {
+    int? parentId,
+  }) async {
     final db = await database;
-    return db.insert('albums', {'title': title, 'description': desc, 'date_created': date, 'color': color});
+    return db.insert('albums', {
+      'title': title,
+      'description': desc,
+      'date_created': date,
+      'color': color,
+      'parent_id': parentId,
+    });
   }
 
-  Future<List<Map<String, dynamic>>> getAlbums() async {
+  Future<List<Map<String, dynamic>>> getAlbums({int? parentId}) async {
     final db = await database;
-    return db.query('albums', orderBy: 'date_created DESC');
+    if (parentId == null) {
+      return db.query(
+        'albums',
+        where: 'parent_id IS NULL',
+        orderBy: 'date_created DESC, id DESC',
+      );
+    }
+    return db.query(
+      'albums',
+      where: 'parent_id = ?',
+      whereArgs: [parentId],
+      orderBy: 'date_created DESC, id DESC',
+    );
+  }
+
+  Future<int> getTotalPhotoCount() async {
+    final db = await database;
+    final rows = await db.rawQuery('SELECT COUNT(*) AS cnt FROM album_items');
+    return (rows.first['cnt'] as int?) ?? 0;
   }
 
   Future<Map<int, Map<String, dynamic>>> getAlbumSummaries() async {
     final db = await database;
-    final rows = await db.rawQuery('''
+    final photoRows = await db.rawQuery('''
       SELECT a.album_id AS album_id, a.cnt AS cnt, i.image_path AS cover
       FROM (SELECT album_id, COUNT(*) AS cnt, MAX(id) AS last_id
             FROM album_items GROUP BY album_id) a
       JOIN album_items i ON i.id = a.last_id
     ''');
-    return {
-      for (final r in rows)
-        r['album_id'] as int: {'count': r['cnt'], 'cover': r['cover']},
-    };
+    final subRows = await db.rawQuery('''
+      SELECT parent_id AS album_id, COUNT(*) AS sub_cnt
+      FROM albums
+      WHERE parent_id IS NOT NULL
+      GROUP BY parent_id
+    ''');
+
+    final map = <int, Map<String, dynamic>>{};
+    for (final r in photoRows) {
+      final id = r['album_id'] as int;
+      map[id] = {
+        'count': r['cnt'] as int,
+        'cover': r['cover'],
+        'subCount': 0,
+      };
+    }
+    for (final r in subRows) {
+      final id = r['album_id'] as int;
+      final existing = map[id];
+      if (existing != null) {
+        existing['subCount'] = r['sub_cnt'] as int;
+      } else {
+        map[id] = {
+          'count': 0,
+          'cover': null,
+          'subCount': r['sub_cnt'] as int,
+        };
+      }
+    }
+    return map;
   }
 
   Future<void> updateAlbum(int id, String title, String? desc, String color) async {
@@ -384,6 +444,16 @@ class DatabaseHelper {
 
   Future<void> deleteAlbum(int id) async {
     final db = await database;
+    // Recursively delete any nested sub-albums and their photos first.
+    final children = await db.query(
+      'albums',
+      columns: ['id'],
+      where: 'parent_id = ?',
+      whereArgs: [id],
+    );
+    for (final child in children) {
+      await deleteAlbum(child['id'] as int);
+    }
     await db.delete('album_items', where: 'album_id = ?', whereArgs: [id]);
     await db.delete('albums', where: 'id = ?', whereArgs: [id]);
   }
