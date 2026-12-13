@@ -23,7 +23,6 @@ class AlbumListScreen extends StatefulWidget {
 class _AlbumListScreenState extends State<AlbumListScreen> {
   List<Map<String, dynamic>> _albums = [];
   Map<int, Map<String, dynamic>> _summaries = {};
-  int _totalPhotos = 0;
   bool _loading = true;
 
   @override
@@ -37,13 +36,11 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
     final results = await Future.wait([
       db.getAlbums(),
       db.getAlbumSummaries(),
-      db.getTotalPhotoCount(),
     ]);
     if (!mounted) return;
     setState(() {
       _albums = results[0] as List<Map<String, dynamic>>;
       _summaries = results[1] as Map<int, Map<String, dynamic>>;
-      _totalPhotos = results[2] as int;
       _loading = false;
     });
   }
@@ -478,46 +475,6 @@ class _AlbumListScreenState extends State<AlbumListScreen> {
               padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  AppCard(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        const IosIconBadge(
-                          icon: CupertinoIcons.doc_on_clipboard_fill,
-                          color: AppColors.teal,
-                          size: 44,
-                          iconSize: 22,
-                          filled: false,
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                AppStrings.t('prescriptions_labs'),
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: -0.3,
-                                  color: AppColors.textPrimary(isDark),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${_albums.length} album${_albums.length == 1 ? '' : 's'} · $_totalPhotos photo${_totalPhotos == 1 ? '' : 's'} stored offline',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textSecondary(isDark),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
                   if (_albums.isEmpty)
                     AppCard(
                       child: EmptyStateView(
