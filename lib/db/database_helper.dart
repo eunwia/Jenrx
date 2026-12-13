@@ -468,6 +468,36 @@ class DatabaseHelper {
     return db.query('album_items', where: 'album_id = ?', whereArgs: [albumId], orderBy: 'date_added DESC');
   }
 
+  Future<List<Map<String, dynamic>>> getAllAlbums() async {
+    final db = await database;
+    return db.query('albums', orderBy: 'date_created DESC, id DESC');
+  }
+
+  Future<void> moveAlbumItems(List<int> itemIds, int targetAlbumId) async {
+    if (itemIds.isEmpty) return;
+    final db = await database;
+    final batch = db.batch();
+    for (final id in itemIds) {
+      batch.update(
+        'album_items',
+        {'album_id': targetAlbumId},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  Future<void> deleteAlbumItems(List<int> itemIds) async {
+    if (itemIds.isEmpty) return;
+    final db = await database;
+    final batch = db.batch();
+    for (final id in itemIds) {
+      batch.delete('album_items', where: 'id = ?', whereArgs: [id]);
+    }
+    await batch.commit(noResult: true);
+  }
+
   Future<void> deleteAlbumItem(int id) async {
     final db = await database;
     await db.delete('album_items', where: 'id = ?', whereArgs: [id]);

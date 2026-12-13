@@ -25,6 +25,8 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
   Map<int, Map<String, dynamic>> _summaries = {};
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
+  bool _selectionMode = false;
+  final Set<int> _selectedIds = {};
 
   int get _albumId => widget.album['id'] as int;
 
@@ -47,7 +49,246 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
       _summaries = results[1] as Map<int, Map<String, dynamic>>;
       _items = results[2] as List<Map<String, dynamic>>;
       _loading = false;
+      final validIds = _items.map((e) => e['id'] as int).toSet();
+      _selectedIds.removeWhere((id) => !validIds.contains(id));
+      if (_items.isEmpty) {
+        _selectionMode = false;
+        _selectedIds.clear();
+      }
     });
+  }
+
+  void _enterSelectionMode([int? initialId]) {
+    setState(() {
+      _selectionMode = true;
+      _selectedIds.clear();
+      if (initialId != null) _selectedIds.add(initialId);
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleSelection(int id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _toggleSelectAll() {
+    setState(() {
+      if (_selectedIds.length == _items.length) {
+        _selectedIds.clear();
+      } else {
+        _selectedIds
+          ..clear()
+          ..addAll(_items.map((e) => e['id'] as int));
+      }
+    });
+  }
+
+  List<({Map<String, dynamic> album, int depth, String path})>
+      _buildDestinationList(List<Map<String, dynamic>> allAlbums) {
+    final byParent = <int?, List<Map<String, dynamic>>>{};
+    for (final a in allAlbums) {
+      final pid = a['parent_id'] as int?;
+      byParent.putIfAbsent(pid, () => []).add(a);
+    }
+
+    final ordered = <({Map<String, dynamic> album, int depth, String path})>[];
+    void visit(int? parentId, int depth, String prefix) {
+      final children = byParent[parentId] ?? const [];
+      for (final child in children) {
+        final title = child['title'] as String;
+        final fullPath = prefix.isEmpty ? title : '$prefix / $title';
+        if (child['id'] as int != _albumId) {
+          ordered.add((album: child, depth: depth, path: fullPath));
+        }
+        visit(child['id'] as int, depth + 1, fullPath);
+      }
+    }
+
+    visit(null, 0, '');
+    return ordered;
+  }
+
+  Future<void> _moveSelectedPhotos() async {
+    if (_selectedIds.isEmpty) return;
+    final allAlbums = await DatabaseHelper.instance.getAllAlbums();
+    final destinations = _buildDestinationList(allAlbums);
+    if (!mounted) return;
+
+    final count = _selectedIds.length;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+        return CustomBottomSheet(
+          title: 'Move $count ${count == 1 ? 'Photo' : 'Photos'}',
+          subtitle: 'Choose a destination album',
+          child: destinations.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Column(
+                    children: [
+                      Icon(
+                        CupertinoIcons.folder,
+                        size: 40,
+                        color: AppColors.textTertiary(isDark),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'No other albums yet.',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary(isDark),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Create another album or sub-album first to move photos there.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          color: AppColors.textSecondary(isDark),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(sheetCtx).size.height * 0.5,
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: destinations.length,
+                    separatorBuilder: (_, _) => Divider(
+                      height: 1,
+                      indent: 52,
+                      color: AppColors.separator(isDark),
+                    ),
+                    itemBuilder: (_, i) {
+                      final entry = destinations[i];
+                      final album = entry.album;
+                      final color = colorFromHex(album['color'] ?? '30B0C7');
+                      return Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          splashFactory: NoSplash.splashFactory,
+                          onTap: () async {
+                            final idsToMove = _selectedIds.toList();
+                            await DatabaseHelper.instance.moveAlbumItems(
+                              idsToMove,
+                              album['id'] as int,
+                            );
+                            if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                            if (!mounted) return;
+                            _exitSelectionMode();
+                            await _load();
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Moved ${idsToMove.length} ${idsToMove.length == 1 ? 'photo' : 'photos'} to "${album['title']}".',
+                                ),
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            );
+                          },
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              4.0 + (entry.depth.clamp(0, 3) * 16.0),
+                              12,
+                              8,
+                              12,
+                            ),
+                            child: Row(
+                              children: [
+                                IosIconBadge(
+                                  icon: CupertinoIcons.folder_fill,
+                                  color: color,
+                                  size: 34,
+                                  iconSize: 17,
+                                  filled: false,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        album['title'] as String,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textPrimary(isDark),
+                                        ),
+                                      ),
+                                      if (entry.depth > 0)
+                                        Text(
+                                          entry.path,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color:
+                                                AppColors.textSecondary(isDark),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  CupertinoIcons.chevron_forward,
+                                  size: 15,
+                                  color: AppColors.textTertiary(isDark),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+        );
+      },
+    );
+  }
+
+  Future<void> _deleteSelectedPhotos() async {
+    if (_selectedIds.isEmpty) return;
+    final count = _selectedIds.length;
+    final confirm = await showIosConfirmDialog(
+      context: context,
+      title: 'Delete $count ${count == 1 ? 'Photo' : 'Photos'}?',
+      message:
+          'Are you sure you want to permanently delete the selected ${count == 1 ? 'photo' : 'photos'}?',
+      confirmLabel: 'Delete',
+    );
+    if (!confirm) return;
+
+    await DatabaseHelper.instance.deleteAlbumItems(_selectedIds.toList());
+    _exitSelectionMode();
+    _load();
   }
 
   Widget _colorPicker(
@@ -523,57 +764,107 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
   }
 
   Widget _buildPhotoTile(Map<String, dynamic> item, int index, bool isDark) {
+    final itemId = item['id'] as int;
+    final isSelected = _selectedIds.contains(itemId);
+
     return GestureDetector(
-      onTap: () => _viewFull(index),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.file(
-              File(item['image_path']),
-              fit: BoxFit.cover,
-              cacheWidth: 400,
-              errorBuilder: (_, _, _) => Container(
-                color: AppColors.card(isDark),
-                child: const Center(
-                  child: Icon(
-                    CupertinoIcons.photo,
-                    color: Colors.grey,
+      onTap: () {
+        if (_selectionMode) {
+          _toggleSelection(itemId);
+        } else {
+          _viewFull(index);
+        }
+      },
+      onLongPress: () {
+        if (!_selectionMode) {
+          _enterSelectionMode(itemId);
+        }
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: _selectionMode && isSelected
+              ? Border.all(color: AppColors.teal, width: 3)
+              : null,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(_selectionMode && isSelected ? 11 : 14),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.file(
+                File(item['image_path']),
+                fit: BoxFit.cover,
+                cacheWidth: 400,
+                errorBuilder: (_, _, _) => Container(
+                  color: AppColors.card(isDark),
+                  child: const Center(
+                    child: Icon(
+                      CupertinoIcons.photo,
+                      color: Colors.grey,
+                    ),
                   ),
                 ),
               ),
-            ),
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
+              if (_selectionMode && isSelected)
+                Container(
+                  color: AppColors.teal.withValues(alpha: 0.18),
                 ),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.65),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
+              if (_selectionMode)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? AppColors.teal
+                          : Colors.black.withValues(alpha: 0.4),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.8),
+                    ),
+                    child: isSelected
+                        ? const Icon(
+                            CupertinoIcons.checkmark_alt,
+                            color: Colors.white,
+                            size: 15,
+                          )
+                        : null,
                   ),
                 ),
-                child: Text(
-                  formatDateReadable(item['date_added']),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Colors.white,
-                    fontWeight: FontWeight.w500,
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.65),
+                      ],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
+                  ),
+                  child: Text(
+                    formatDateReadable(item['date_added']),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Colors.white,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -624,44 +915,174 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          children: [
-            Text(
-              widget.album['title'],
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              _headerSubtitle(),
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textSecondary(isDark),
+        leading: _selectionMode
+            ? CupertinoButton(
+                padding: const EdgeInsets.only(left: 12),
+                onPressed: _exitSelectionMode,
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.teal,
+                  ),
+                ),
+              )
+            : null,
+        leadingWidth: _selectionMode ? 76 : null,
+        title: _selectionMode
+            ? Text(
+                _selectedIds.isEmpty
+                    ? 'Select Photos'
+                    : '${_selectedIds.length} Selected',
+                style: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              )
+            : Column(
+                children: [
+                  Text(
+                    widget.album['title'],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    _headerSubtitle(),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary(isDark),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
-        actions: [
-          CupertinoButton(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            onPressed: _createSubAlbum,
-            child: const Icon(
-              CupertinoIcons.folder_badge_plus,
-              color: AppColors.teal,
-              size: 22,
-            ),
-          ),
-          CupertinoButton(
-            padding: const EdgeInsets.only(left: 4, right: 14),
-            onPressed: _addPhoto,
-            child: const Icon(
-              CupertinoIcons.add,
-              color: AppColors.teal,
-              size: 24,
-            ),
-          ),
-        ],
+        actions: _selectionMode
+            ? [
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  onPressed: _toggleSelectAll,
+                  child: Text(
+                    _selectedIds.length == _items.length
+                        ? 'Deselect All'
+                        : 'Select All',
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.teal,
+                    ),
+                  ),
+                ),
+              ]
+            : [
+                if (_items.isNotEmpty)
+                  CupertinoButton(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    onPressed: () => _enterSelectionMode(),
+                    child: const Text(
+                      'Select',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.teal,
+                      ),
+                    ),
+                  ),
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  onPressed: _createSubAlbum,
+                  child: const Icon(
+                    CupertinoIcons.folder_badge_plus,
+                    color: AppColors.teal,
+                    size: 22,
+                  ),
+                ),
+                CupertinoButton(
+                  padding: const EdgeInsets.only(left: 2, right: 12),
+                  onPressed: _addPhoto,
+                  child: const Icon(
+                    CupertinoIcons.add,
+                    color: AppColors.teal,
+                    size: 24,
+                  ),
+                ),
+              ],
       ),
+      bottomNavigationBar: _selectionMode
+          ? Container(
+              decoration: BoxDecoration(
+                color: AppColors.card(isDark),
+                border: Border(
+                  top: BorderSide(color: AppColors.separator(isDark)),
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: CupertinoButton(
+                          color: _selectedIds.isEmpty
+                              ? AppColors.teal.withValues(alpha: 0.35)
+                              : AppColors.teal,
+                          borderRadius: BorderRadius.circular(12),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          onPressed: _selectedIds.isEmpty
+                              ? null
+                              : _moveSelectedPhotos,
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                CupertinoIcons.folder,
+                                size: 18,
+                                color: Colors.white,
+                              ),
+                              SizedBox(width: 7),
+                              Text(
+                                'Move to Album',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      CupertinoButton(
+                        color: _selectedIds.isEmpty
+                            ? AppColors.danger.withValues(alpha: 0.25)
+                            : AppColors.danger.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        onPressed: _selectedIds.isEmpty
+                            ? null
+                            : _deleteSelectedPhotos,
+                        child: Icon(
+                          CupertinoIcons.trash,
+                          size: 20,
+                          color: _selectedIds.isEmpty
+                              ? AppColors.danger.withValues(alpha: 0.45)
+                              : AppColors.danger,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          : null,
       body: _loading
           ? const Center(child: CupertinoActivityIndicator(radius: 13))
           : isEmpty
