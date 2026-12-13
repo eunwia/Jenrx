@@ -31,7 +31,7 @@ class DatabaseHelper {
     String path = await getDatabaseFilePath();
     return await openDatabase(
       path,
-      version: 12,
+      version: 13,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -92,6 +92,7 @@ class DatabaseHelper {
         album_id INTEGER NOT NULL,
         image_path TEXT NOT NULL,
         date_added TEXT NOT NULL,
+        label TEXT,
         FOREIGN KEY (album_id) REFERENCES albums (id)
       )
     ''');
@@ -198,6 +199,9 @@ class DatabaseHelper {
     }
     if (oldVersion < 12) {
       await db.execute("ALTER TABLE albums ADD COLUMN parent_id INTEGER");
+    }
+    if (oldVersion < 13) {
+      await db.execute("ALTER TABLE album_items ADD COLUMN label TEXT");
     }
   }
 
@@ -458,9 +462,32 @@ class DatabaseHelper {
     await db.delete('albums', where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<int> insertAlbumItem(int albumId, String imagePath, String date) async {
+  Future<int> insertAlbumItem(
+    int albumId,
+    String imagePath,
+    String date, {
+    String? label,
+  }) async {
     final db = await database;
-    return db.insert('album_items', {'album_id': albumId, 'image_path': imagePath, 'date_added': date});
+    return db.insert('album_items', {
+      'album_id': albumId,
+      'image_path': imagePath,
+      'date_added': date,
+      'label': (label != null && label.trim().isNotEmpty) ? label.trim() : null,
+    });
+  }
+
+  Future<void> updateAlbumItemLabel(int id, String? label) async {
+    final db = await database;
+    await db.update(
+      'album_items',
+      {
+        'label':
+            (label != null && label.trim().isNotEmpty) ? label.trim() : null,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<List<Map<String, dynamic>>> getAlbumItems(int albumId) async {

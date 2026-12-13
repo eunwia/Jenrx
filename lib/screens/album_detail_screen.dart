@@ -576,13 +576,80 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
     final fileName = 'rx_${DateTime.now().millisecondsSinceEpoch}.jpg';
     final savedImage = await File(picked.path).copy('${dir.path}/$fileName');
 
+    if (!mounted) return;
+    final label = await _promptPhotoLabel(imagePath: savedImage.path);
+    if (!mounted) return;
+
     final db = DatabaseHelper.instance;
     await db.insertAlbumItem(
       _albumId,
       savedImage.path,
       db.formatDate(DateTime.now()),
+      label: label,
     );
     _load();
+  }
+
+  Future<String?> _promptPhotoLabel({
+    required String imagePath,
+    String? initialLabel,
+  }) async {
+    final ctrl = TextEditingController(text: initialLabel ?? '');
+    final result = await showModalBottomSheet<String?>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        return CustomBottomSheet(
+          title: initialLabel == null ? 'Label Photo (Optional)' : 'Edit Label',
+          subtitle: 'Add a medicine name or note to easily find this photo',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  height: 120,
+                  child: Image.file(
+                    File(imagePath),
+                    fit: BoxFit.cover,
+                    cacheWidth: 400,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                style: const TextStyle(fontSize: 16),
+                decoration: const InputDecoration(
+                  labelText: 'Label / Description',
+                  hintText: 'e.g. Amlodipine 5mg, Lab Result',
+                  prefixIcon: Icon(CupertinoIcons.tag, size: 19),
+                ),
+              ),
+              const SizedBox(height: 18),
+              CupertinoButton(
+                color: AppColors.teal,
+                borderRadius: BorderRadius.circular(14),
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                onPressed: () => Navigator.pop(sheetCtx, ctrl.text.trim()),
+                child: Text(
+                  initialLabel == null ? 'Save Photo' : 'Save Label',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    return result;
   }
 
   void _viewFull(int initialIndex) {
@@ -593,7 +660,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
         builder: (_) => _PhotoGalleryViewer(
           items: List<Map<String, dynamic>>.from(_items),
           initialIndex: initialIndex,
-          onDeleted: () {
+          onChanged: () {
             if (mounted) _load();
           },
         ),
@@ -766,6 +833,8 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
   Widget _buildPhotoTile(Map<String, dynamic> item, int index, bool isDark) {
     final itemId = item['id'] as int;
     final isSelected = _selectedIds.contains(itemId);
+    final label = (item['label'] as String?)?.trim();
+    final hasLabel = label != null && label.isNotEmpty;
 
     return GestureDetector(
       onTap: () {
@@ -839,27 +908,46 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                 left: 0,
                 right: 0,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(10, 14, 10, 7),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
                         Colors.transparent,
-                        Colors.black.withValues(alpha: 0.65),
+                        Colors.black.withValues(alpha: hasLabel ? 0.78 : 0.65),
                       ],
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                     ),
                   ),
-                  child: Text(
-                    formatDateReadable(item['date_added']),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w500,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (hasLabel) ...[
+                        Text(
+                          label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                      ],
+                      Text(
+                        formatDateReadable(item['date_added']),
+                        style: TextStyle(
+                          fontSize: hasLabel ? 10.5 : 11,
+                          color: hasLabel
+                              ? Colors.white.withValues(alpha: 0.82)
+                              : Colors.white,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -1202,12 +1290,12 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
 class _PhotoGalleryViewer extends StatefulWidget {
   final List<Map<String, dynamic>> items;
   final int initialIndex;
-  final VoidCallback onDeleted;
+  final VoidCallback onChanged;
 
   const _PhotoGalleryViewer({
     required this.items,
     required this.initialIndex,
-    required this.onDeleted,
+    required this.onChanged,
   });
 
   @override
@@ -1223,7 +1311,7 @@ class _PhotoGalleryViewerState extends State<_PhotoGalleryViewer> {
   @override
   void initState() {
     super.initState();
-    _items = List<Map<String, dynamic>>.from(widget.items);
+    _items = widget.items.map((e) => Map<String, dynamic>.from(e)).toList();
     _currentIndex = widget.initialIndex.clamp(0, _items.length - 1);
     _pageController = PageController(initialPage: _currentIndex);
   }
@@ -1232,6 +1320,67 @@ class _PhotoGalleryViewerState extends State<_PhotoGalleryViewer> {
   void dispose() {
     _pageController.dispose();
     super.dispose();
+  }
+
+  Future<void> _editCurrentLabel() async {
+    if (_items.isEmpty) return;
+    final current = _items[_currentIndex];
+    final ctrl = TextEditingController(
+      text: (current['label'] as String?) ?? '',
+    );
+
+    final updated = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => CustomBottomSheet(
+        title: 'Photo Label',
+        subtitle: 'Add or edit the description for this photo',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
+              style: const TextStyle(fontSize: 16),
+              decoration: const InputDecoration(
+                labelText: 'Label / Description',
+                hintText: 'e.g. Amlodipine 5mg, Lab Result',
+                prefixIcon: Icon(CupertinoIcons.tag, size: 19),
+              ),
+            ),
+            const SizedBox(height: 18),
+            CupertinoButton(
+              color: AppColors.teal,
+              borderRadius: BorderRadius.circular(14),
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              onPressed: () => Navigator.pop(sheetCtx, ctrl.text.trim()),
+              child: const Text(
+                'Save Label',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (updated == null) return;
+    final normalized = updated.isEmpty ? null : updated;
+    await DatabaseHelper.instance.updateAlbumItemLabel(
+      current['id'] as int,
+      normalized,
+    );
+    widget.onChanged();
+    if (!mounted) return;
+    setState(() {
+      _items[_currentIndex]['label'] = normalized;
+    });
   }
 
   Future<void> _deleteCurrent() async {
@@ -1246,7 +1395,7 @@ class _PhotoGalleryViewerState extends State<_PhotoGalleryViewer> {
     if (!confirm) return;
 
     await DatabaseHelper.instance.deleteAlbumItem(current['id'] as int);
-    widget.onDeleted();
+    widget.onChanged();
 
     if (!mounted) return;
     if (_items.length <= 1) {
@@ -1267,6 +1416,8 @@ class _PhotoGalleryViewerState extends State<_PhotoGalleryViewer> {
   @override
   Widget build(BuildContext context) {
     final current = _items[_currentIndex];
+    final currentLabel = (current['label'] as String?)?.trim();
+    final hasLabel = currentLabel != null && currentLabel.isNotEmpty;
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -1301,7 +1452,16 @@ class _PhotoGalleryViewerState extends State<_PhotoGalleryViewer> {
         ),
         actions: [
           CupertinoButton(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            onPressed: _editCurrentLabel,
+            child: const Icon(
+              CupertinoIcons.tag_fill,
+              color: Colors.white,
+              size: 20,
+            ),
+          ),
+          CupertinoButton(
+            padding: const EdgeInsets.only(left: 4, right: 14),
             onPressed: _deleteCurrent,
             child: const Icon(
               CupertinoIcons.trash,
@@ -1311,30 +1471,89 @@ class _PhotoGalleryViewerState extends State<_PhotoGalleryViewer> {
           ),
         ],
       ),
-      body: PageView.builder(
-        controller: _pageController,
-        physics: _isZoomed
-            ? const NeverScrollableScrollPhysics()
-            : const BouncingScrollPhysics(),
-        itemCount: _items.length,
-        onPageChanged: (index) {
-          setState(() {
-            _currentIndex = index;
-            _isZoomed = false;
-          });
-        },
-        itemBuilder: (context, index) {
-          final item = _items[index];
-          return _ZoomablePhotoPage(
-            key: ValueKey(item['id']),
-            imagePath: item['image_path'] as String,
-            onZoomChanged: (zoomed) {
-              if (_isZoomed != zoomed) {
-                setState(() => _isZoomed = zoomed);
-              }
+      body: Stack(
+        children: [
+          PageView.builder(
+            controller: _pageController,
+            physics: _isZoomed
+                ? const NeverScrollableScrollPhysics()
+                : const BouncingScrollPhysics(),
+            itemCount: _items.length,
+            onPageChanged: (index) {
+              setState(() {
+                _currentIndex = index;
+                _isZoomed = false;
+              });
             },
-          );
-        },
+            itemBuilder: (context, index) {
+              final item = _items[index];
+              return _ZoomablePhotoPage(
+                key: ValueKey(item['id']),
+                imagePath: item['image_path'] as String,
+                onZoomChanged: (zoomed) {
+                  if (_isZoomed != zoomed) {
+                    setState(() => _isZoomed = zoomed);
+                  }
+                },
+              );
+            },
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 16,
+            child: SafeArea(
+              top: false,
+              child: GestureDetector(
+                onTap: _editCurrentLabel,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.68),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.14),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        CupertinoIcons.tag,
+                        size: 16,
+                        color: hasLabel
+                            ? AppColors.teal
+                            : Colors.white.withValues(alpha: 0.55),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          hasLabel ? currentLabel : 'Tap to add a label...',
+                          style: TextStyle(
+                            color: hasLabel
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.55),
+                            fontSize: 14.5,
+                            fontWeight:
+                                hasLabel ? FontWeight.w500 : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        CupertinoIcons.pencil,
+                        size: 15,
+                        color: Colors.white.withValues(alpha: 0.6),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
