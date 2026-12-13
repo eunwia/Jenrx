@@ -71,10 +71,8 @@ class DashboardScreenState extends State<DashboardScreen> {
         if (medId != null && medById.containsKey(medId)) {
           final med = medById[medId]!;
           if (med.timeList.isNotEmpty) {
-            final bought = DateTime.parse(s['date_bought']);
-            final daysLeft = (s['quantity'] as int) / med.timeList.length;
-            final runOut = bought.add(Duration(days: daysLeft.floor()));
-            if (runOut.difference(DateTime.now()).inDays <= 5) {
+            final daysLeft = ((s['quantity'] as int) / med.timeList.length).floor();
+            if (daysLeft <= 5) {
               lowCount++;
             }
           }

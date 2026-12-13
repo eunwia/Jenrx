@@ -58,26 +58,24 @@ class MedicineKitScreenState extends State<MedicineKitScreen> {
   DateTime? _runOutDate(Map<String, dynamic> item) {
     final med = _linkedMed(item);
     if (med == null || med.timeList.isEmpty) return null;
-    final bought = DateTime.parse(item['date_bought']);
-    final daysLeft = (item['quantity'] as int) / med.timeList.length;
-    return bought.add(Duration(days: daysLeft.floor()));
+    final qty = item['quantity'] as int;
+    final daysLeft = (qty / med.timeList.length).floor();
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day).add(Duration(days: daysLeft));
   }
 
   int? _daysRemaining(Map<String, dynamic> item) {
-    final runOut = _runOutDate(item);
-    if (runOut == null) return null;
-    return runOut.difference(DateTime.now()).inDays;
+    final med = _linkedMed(item);
+    if (med == null || med.timeList.isEmpty) return null;
+    final qty = item['quantity'] as int;
+    return (qty / med.timeList.length).floor();
   }
 
   double? _fractionLeft(Map<String, dynamic> item) {
-    final med = _linkedMed(item);
-    if (med == null || med.timeList.isEmpty) return null;
-    final bought = DateTime.parse(item['date_bought']);
-    final totalDays = (item['quantity'] as int) / med.timeList.length;
-    if (totalDays <= 0) return 0.0;
-    final daysPassed = DateTime.now().difference(bought).inDays;
-    final fraction = 1 - (daysPassed / totalDays);
-    return fraction.clamp(0.0, 1.0);
+    final days = _daysRemaining(item);
+    if (days == null) return null;
+    // Visualize remaining supply against a 30-day cycle
+    return (days / 30.0).clamp(0.0, 1.0);
   }
 
   bool _isLow(Map<String, dynamic> item) {

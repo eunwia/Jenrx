@@ -247,14 +247,74 @@ class DatabaseHelper {
 
   Future<void> markTaken(int logId, String takenAt) async {
     final db = await database;
+    final rows = await db.query(
+      'logs',
+      columns: ['medication_id', 'taken_at'],
+      where: 'id = ?',
+      whereArgs: [logId],
+      limit: 1,
+    );
+    final wasTaken = rows.isNotEmpty && rows.first['taken_at'] != null;
+    final medId = rows.isNotEmpty ? rows.first['medication_id'] as int? : null;
+
     await db.update('logs', {'taken_at': takenAt},
         where: 'id = ?', whereArgs: [logId]);
+
+    if (!wasTaken && medId != null) {
+      final stocks = await db.query(
+        'medicine_stock',
+        where: 'medication_id = ? AND quantity > 0',
+        whereArgs: [medId],
+        orderBy: 'date_bought ASC, id ASC',
+        limit: 1,
+      );
+      if (stocks.isNotEmpty) {
+        final stockId = stocks.first['id'] as int;
+        final currentQty = stocks.first['quantity'] as int;
+        await db.update(
+          'medicine_stock',
+          {'quantity': (currentQty - 1).clamp(0, 999999)},
+          where: 'id = ?',
+          whereArgs: [stockId],
+        );
+      }
+    }
   }
 
   Future<void> undoTaken(int logId) async {
     final db = await database;
+    final rows = await db.query(
+      'logs',
+      columns: ['medication_id', 'taken_at'],
+      where: 'id = ?',
+      whereArgs: [logId],
+      limit: 1,
+    );
+    final wasTaken = rows.isNotEmpty && rows.first['taken_at'] != null;
+    final medId = rows.isNotEmpty ? rows.first['medication_id'] as int? : null;
+
     await db.update('logs', {'taken_at': null},
         where: 'id = ?', whereArgs: [logId]);
+
+    if (wasTaken && medId != null) {
+      final stocks = await db.query(
+        'medicine_stock',
+        where: 'medication_id = ?',
+        whereArgs: [medId],
+        orderBy: 'date_bought ASC, id ASC',
+        limit: 1,
+      );
+      if (stocks.isNotEmpty) {
+        final stockId = stocks.first['id'] as int;
+        final currentQty = stocks.first['quantity'] as int;
+        await db.update(
+          'medicine_stock',
+          {'quantity': currentQty + 1},
+          where: 'id = ?',
+          whereArgs: [stockId],
+        );
+      }
+    }
   }
 
   Future<void> deleteLog(int id) async {
