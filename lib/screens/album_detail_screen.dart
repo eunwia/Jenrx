@@ -344,65 +344,17 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
     _load();
   }
 
-  void _viewFull(Map<String, dynamic> item) {
+  void _viewFull(int initialIndex) {
     Navigator.push(
       context,
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (viewerCtx) => Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(
-            backgroundColor: Colors.black,
-            foregroundColor: Colors.white,
-            leading: CupertinoButton(
-              padding: EdgeInsets.zero,
-              onPressed: () => Navigator.pop(viewerCtx),
-              child: const Icon(CupertinoIcons.xmark, color: Colors.white),
-            ),
-            title: Text(
-              formatDateReadable(item['date_added']),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            actions: [
-              CupertinoButton(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                onPressed: () async {
-                  final confirm = await showIosConfirmDialog(
-                    context: viewerCtx,
-                    title: 'Delete Photo?',
-                    message:
-                        'Are you sure you want to delete this photo from the album?',
-                    confirmLabel: 'Delete',
-                  );
-                  if (confirm) {
-                    await DatabaseHelper.instance
-                        .deleteAlbumItem(item['id'] as int);
-                    if (viewerCtx.mounted) Navigator.pop(viewerCtx);
-                    if (mounted) _load();
-                  }
-                },
-                child: const Icon(
-                  CupertinoIcons.trash,
-                  color: AppColors.danger,
-                  size: 21,
-                ),
-              ),
-            ],
-          ),
-          body: Center(
-            child: InteractiveViewer(
-              minScale: 0.8,
-              maxScale: 4.0,
-              child: Image.file(
-                File(item['image_path']),
-                fit: BoxFit.contain,
-              ),
-            ),
-          ),
+        builder: (_) => _PhotoGalleryViewer(
+          items: List<Map<String, dynamic>>.from(_items),
+          initialIndex: initialIndex,
+          onDeleted: () {
+            if (mounted) _load();
+          },
         ),
       ),
     );
@@ -570,9 +522,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
     );
   }
 
-  Widget _buildPhotoTile(Map<String, dynamic> item, bool isDark) {
+  Widget _buildPhotoTile(Map<String, dynamic> item, int index, bool isDark) {
     return GestureDetector(
-      onTap: () => _viewFull(item),
+      onTap: () => _viewFull(index),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: Stack(
@@ -811,7 +763,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                               ),
                               itemCount: _items.length,
                               itemBuilder: (context, i) =>
-                                  _buildPhotoTile(_items[i], isDark),
+                                  _buildPhotoTile(_items[i], i, isDark),
                             ),
                           ],
                         ]),
@@ -819,6 +771,217 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                     ),
                   ],
                 ),
+    );
+  }
+}
+
+class _PhotoGalleryViewer extends StatefulWidget {
+  final List<Map<String, dynamic>> items;
+  final int initialIndex;
+  final VoidCallback onDeleted;
+
+  const _PhotoGalleryViewer({
+    required this.items,
+    required this.initialIndex,
+    required this.onDeleted,
+  });
+
+  @override
+  State<_PhotoGalleryViewer> createState() => _PhotoGalleryViewerState();
+}
+
+class _PhotoGalleryViewerState extends State<_PhotoGalleryViewer> {
+  late final PageController _pageController;
+  late List<Map<String, dynamic>> _items;
+  late int _currentIndex;
+  bool _isZoomed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = List<Map<String, dynamic>>.from(widget.items);
+    _currentIndex = widget.initialIndex.clamp(0, _items.length - 1);
+    _pageController = PageController(initialPage: _currentIndex);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _deleteCurrent() async {
+    if (_items.isEmpty) return;
+    final current = _items[_currentIndex];
+    final confirm = await showIosConfirmDialog(
+      context: context,
+      title: 'Delete Photo?',
+      message: 'Are you sure you want to delete this photo from the album?',
+      confirmLabel: 'Delete',
+    );
+    if (!confirm) return;
+
+    await DatabaseHelper.instance.deleteAlbumItem(current['id'] as int);
+    widget.onDeleted();
+
+    if (!mounted) return;
+    if (_items.length <= 1) {
+      Navigator.pop(context);
+      return;
+    }
+
+    setState(() {
+      _items.removeAt(_currentIndex);
+      if (_currentIndex >= _items.length) {
+        _currentIndex = _items.length - 1;
+      }
+      _isZoomed = false;
+    });
+    _pageController.jumpToPage(_currentIndex);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = _items[_currentIndex];
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        leading: CupertinoButton(
+          padding: EdgeInsets.zero,
+          onPressed: () => Navigator.pop(context),
+          child: const Icon(CupertinoIcons.xmark, color: Colors.white),
+        ),
+        title: Column(
+          children: [
+            Text(
+              formatDateReadable(current['date_added']),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (_items.length > 1)
+              Text(
+                '${_currentIndex + 1} of ${_items.length}',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.7),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+          ],
+        ),
+        actions: [
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            onPressed: _deleteCurrent,
+            child: const Icon(
+              CupertinoIcons.trash,
+              color: AppColors.danger,
+              size: 21,
+            ),
+          ),
+        ],
+      ),
+      body: PageView.builder(
+        controller: _pageController,
+        physics: _isZoomed
+            ? const NeverScrollableScrollPhysics()
+            : const BouncingScrollPhysics(),
+        itemCount: _items.length,
+        onPageChanged: (index) {
+          setState(() {
+            _currentIndex = index;
+            _isZoomed = false;
+          });
+        },
+        itemBuilder: (context, index) {
+          final item = _items[index];
+          return _ZoomablePhotoPage(
+            key: ValueKey(item['id']),
+            imagePath: item['image_path'] as String,
+            onZoomChanged: (zoomed) {
+              if (_isZoomed != zoomed) {
+                setState(() => _isZoomed = zoomed);
+              }
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ZoomablePhotoPage extends StatefulWidget {
+  final String imagePath;
+  final ValueChanged<bool> onZoomChanged;
+
+  const _ZoomablePhotoPage({
+    super.key,
+    required this.imagePath,
+    required this.onZoomChanged,
+  });
+
+  @override
+  State<_ZoomablePhotoPage> createState() => _ZoomablePhotoPageState();
+}
+
+class _ZoomablePhotoPageState extends State<_ZoomablePhotoPage> {
+  final _transformCtrl = TransformationController();
+
+  @override
+  void dispose() {
+    _transformCtrl.dispose();
+    super.dispose();
+  }
+
+  void _handleInteractionUpdate(ScaleUpdateDetails _) {
+    final scale = _transformCtrl.value.getMaxScaleOnAxis();
+    widget.onZoomChanged(scale > 1.02);
+  }
+
+  void _handleDoubleTap() {
+    final scale = _transformCtrl.value.getMaxScaleOnAxis();
+    if (scale > 1.02) {
+      _transformCtrl.value = Matrix4.identity();
+      widget.onZoomChanged(false);
+    } else {
+      _transformCtrl.value = Matrix4.diagonal3Values(2.2, 2.2, 1.0);
+      widget.onZoomChanged(true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onDoubleTap: _handleDoubleTap,
+      child: Center(
+        child: InteractiveViewer(
+          transformationController: _transformCtrl,
+          minScale: 1.0,
+          maxScale: 4.0,
+          onInteractionUpdate: _handleInteractionUpdate,
+          onInteractionEnd: (_) {
+            final scale = _transformCtrl.value.getMaxScaleOnAxis();
+            widget.onZoomChanged(scale > 1.02);
+          },
+          child: Image.file(
+            File(widget.imagePath),
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => const Center(
+              child: Icon(
+                CupertinoIcons.photo,
+                color: Colors.white54,
+                size: 48,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
