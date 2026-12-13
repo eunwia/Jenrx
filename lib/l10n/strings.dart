@@ -4,9 +4,9 @@ class AppStrings {
   static const Map<String, Map<AppLanguage, String>> _map = {
     // --- Navigation & Common ---
     'summary': {
-      AppLanguage.english: 'Summary',
-      AppLanguage.tagalog: 'Buod',
-      AppLanguage.bisaya: 'Sumada',
+      AppLanguage.english: 'Medication',
+      AppLanguage.tagalog: 'Gamot',
+      AppLanguage.bisaya: 'Tambal',
     },
     'schedule': {
       AppLanguage.english: 'Schedule',
